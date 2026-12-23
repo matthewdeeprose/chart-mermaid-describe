@@ -5216,9 +5216,16 @@
     ],
     "expected": {
       "describe": {
-        "supported": false,
-        "reason": "null-values"
-      }
+        "supported": true,
+        "short": "A scatter chart with one point.",
+        "shortHTML": "A scatter chart with one point.",
+        "detailed": "<h4>Chart Construction</h4>\n<p>A scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no y value, so it is not a point.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The point has the x value 3.</li>\n<li>The point has the y value 3.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Row</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>1</td><td>no value</td></tr>\n<tr><th scope=\"row\">2</th><td>3</td><td>3</td></tr>\n</tbody>\n</table>"
+      },
+      "textShort": "A scatter chart with one point.",
+      "textDetailed": "Chart Construction\n\nA scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no y value, so it is not a point.\n\n• The horizontal x-axis has no title.\n• The vertical y-axis has no title.\n\nKey Facts\n\n• The point has the x value 3.\n• The point has the y value 3.\n\nData Table\n\nData table\nRow | X value | Y value\n1 | 1 | no value\n2 | 3 | 3",
+      "markdownShort": "A scatter chart with one point.",
+      "markdownDetailed": "#### Chart Construction\n\nA scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no y value, so it is not a point.\n\n* The horizontal x-axis has no title.\n* The vertical y-axis has no title.\n\n#### Key Facts\n\n* The point has the x value 3.\n* The point has the y value 3.\n\n#### Data Table\n\n**Data table**\n\n| Row | X value | Y value |\n| --- | --- | --- |\n| 1 | 1 | no value |\n| 2 | 3 | 3 |",
+      "modelErrors": []
     }
   },
   {
@@ -5275,9 +5282,16 @@
     ],
     "expected": {
       "describe": {
-        "supported": false,
-        "reason": "null-values"
-      }
+        "supported": true,
+        "short": "A scatter chart with one point.",
+        "shortHTML": "A scatter chart with one point.",
+        "detailed": "<h4>Chart Construction</h4>\n<p>A scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no x value, so it is not a point.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The point has the x value 3.</li>\n<li>The point has the y value 3.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Row</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>no value</td><td>4</td></tr>\n<tr><th scope=\"row\">2</th><td>3</td><td>3</td></tr>\n</tbody>\n</table>"
+      },
+      "textShort": "A scatter chart with one point.",
+      "textDetailed": "Chart Construction\n\nA scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no x value, so it is not a point.\n\n• The horizontal x-axis has no title.\n• The vertical y-axis has no title.\n\nKey Facts\n\n• The point has the x value 3.\n• The point has the y value 3.\n\nData Table\n\nData table\nRow | X value | Y value\n1 | no value | 4\n2 | 3 | 3",
+      "markdownShort": "A scatter chart with one point.",
+      "markdownDetailed": "#### Chart Construction\n\nA scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no x value, so it is not a point.\n\n* The horizontal x-axis has no title.\n* The vertical y-axis has no title.\n\n#### Key Facts\n\n* The point has the x value 3.\n* The point has the y value 3.\n\n#### Data Table\n\n**Data table**\n\n| Row | X value | Y value |\n| --- | --- | --- |\n| 1 | no value | 4 |\n| 2 | 3 | 3 |",
+      "modelErrors": []
     }
   },
   {
@@ -5334,9 +5348,16 @@
     ],
     "expected": {
       "describe": {
-        "supported": false,
-        "reason": "null-values"
-      }
+        "supported": true,
+        "short": "A scatter chart with one point.",
+        "shortHTML": "A scatter chart with one point.",
+        "detailed": "<h4>Chart Construction</h4>\n<p>A scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no y value, so it is not a point.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The point has the x value 3.</li>\n<li>The point has the y value 4.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Row</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>1</td><td>no value</td></tr>\n<tr><th scope=\"row\">2</th><td>3</td><td>4</td></tr>\n</tbody>\n</table>"
+      },
+      "textShort": "A scatter chart with one point.",
+      "textDetailed": "Chart Construction\n\nA scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no y value, so it is not a point.\n\n• The horizontal x-axis has no title.\n• The vertical y-axis has no title.\n\nKey Facts\n\n• The point has the x value 3.\n• The point has the y value 4.\n\nData Table\n\nData table\nRow | X value | Y value\n1 | 1 | no value\n2 | 3 | 4",
+      "markdownShort": "A scatter chart with one point.",
+      "markdownDetailed": "#### Chart Construction\n\nA scatter chart with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\". One more row has no y value, so it is not a point.\n\n* The horizontal x-axis has no title.\n* The vertical y-axis has no title.\n\n#### Key Facts\n\n* The point has the x value 3.\n* The point has the y value 4.\n\n#### Data Table\n\n**Data table**\n\n| Row | X value | Y value |\n| --- | --- | --- |\n| 1 | 1 | no value |\n| 2 | 3 | 4 |",
+      "modelErrors": []
     }
   },
   {

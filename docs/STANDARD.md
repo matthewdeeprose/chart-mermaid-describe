@@ -121,7 +121,7 @@ A chart with one label says nothing. A series with no name, or a name that anoth
 
 **Missing values.** A position where a series has no value shows "no value" in the table (`buildTableModel`). The cell is never left empty.
 
-**Gaps.** On a line or bar chart, a `null`, an `undefined` or a hole at a place that has a label is a gap. `NaN` and text are not gaps, and the chart is refused. Radar, pie, doughnut and scatter charts with a `null` are still refused.
+**Gaps.** A `null`, an `undefined` or a hole where a value belongs is a gap: at a place that has a label on a line, bar, pie or doughnut chart, at a place that has an axis name on a radar, and as a row's x or y on a scatter. `NaN` and text are not gaps, and the chart is refused. A whole scatter row that is `null` is refused. A list shorter or longer than the labels keeps its own rules on a radar, pie or doughnut. The rules below up to `spanGaps` are for line and bar; radar, pie, doughnut and scatter follow.
 
 - Every figure uses the values there are: highest, lowest, ties, average, ratios, trend and range. Each place named keeps its own label. The word "null" is never written.
 - Chart Construction says each gap once for each series (`gapSentence`). One to four places are named: `The "Boys" series has no value for "Tue" and "Thu".` Five or more, or a gap at an empty or repeated label, are counted: `The "Count" series has no value for five of the 10 categories.` A series with no values beside series that have some reads `The "Boys" series has no values.`
@@ -131,8 +131,27 @@ A chart with one label says nothing. A series with no name, or a name that anoth
 - In the same-value sentences, a gap is not a match, and "throughout" needs the gaps at the same places.
 - Gaps after the last value read as a shorter list does: "ends" and "from start to end" mean the last value there is. A series with a gap first is not said to start anywhere, and has no sentence about its overall change.
 - A gap ends a stretch of raised or lowered values. Where equal values have only gaps between them, no count of rises and falls is given.
-- `spanGaps` changes the picture only, and the words do not mention it.
+- `spanGaps` changes the picture only on a line or bar chart, and the words do not mention it.
 - Mermaid charts do not change.
+
+**Gaps on a radar.**
+
+- The series line says, last, where there is no value: `No value on "English".` One to four axes are named; five or more, or a gap on an empty or repeated name, are counted: `No value on six of the 10 axes.`
+- The list under the series and the table say "no value".
+- Highest, lowest and average use the values there are. A series with one value has no average and reads `Its one value, 8, is on "Science".` A series with no values reads `"Ben" has no values.`
+- A comparison counts an axis only where both series have a value. "On every axis" is said only when no axis was left out, and two series with no shared axis are not compared.
+
+**Gaps on a pie or doughnut.**
+
+- One sentence in Key Insights, before the total: `Car has no value, so each share is a share of the other three.` Two to four are named; five or more, or an empty or repeated label, are counted. With one value left it ends `so the share is of the one value there is.` With negative values, where no share is given, it ends at `has no value.`
+- The category stays in the count, the category list and the data list, where it reads "no value" with no share, in last place. Total, largest, smallest and every share leave it out. A typed 0 is a value, not a gap.
+
+**Gaps on a scatter.**
+
+- A row with no x or no y is not a point. Counts, ranges and shared spots use complete points only.
+- Chart Construction says so after the count: `One more row has no y value, so it is not a point.` With several series it is said for each one.
+- The table keeps the row, in the author's order, with "no value" in the empty cell, and its first column is headed "Row".
+- Where points are joined by a line and `spanGaps` is not set, the words say the line breaks at a row that has no point.
 
 **Repeated labels.** When two categories share a label, the table numbers every one of them, including the first, for example "Autumn (position 1)". `isDuplicatedLabel` finds them. A screen reader then gives each row a different name.
 

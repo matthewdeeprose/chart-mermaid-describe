@@ -5276,7 +5276,7 @@
  },
  {
   "id": "data-null-value",
-  "note": "a null value: refused",
+  "note": "a null value: described as a gap",
   "config": {
    "type": "radar",
    "data": {
@@ -5298,8 +5298,10 @@
    }
   },
   "expected": {
-   "supported": false,
-   "reason": "null-values"
+   "supported": true,
+   "short": "A radar chart with three axes and one series.",
+   "shortHTML": "A radar chart with three axes and one series.",
+   "detailed": "<h4>Overview</h4>\n<p>This radar chart plots one series across three axes.</p>\n<p>The axes, clockwise from the top, are \"P\", \"Q\" and \"R\".</p>\n<p>A legend names the series.</p>\n<h4>Series</h4>\n<ol>\n<li>\"S\", averaging 2. Highest on \"R\", lowest on \"P\". No value on \"Q\".\n<ul>\n<li>\"P\": 1</li>\n<li>\"Q\": no value</li>\n<li>\"R\": 3</li>\n</ul>\n</li>\n</ol>\n<h4>Data Table</h4>\n<table>\n<caption>Data table for this radar chart</caption>\n<thead><tr><th scope=\"col\">Axis</th><th scope=\"col\">S</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">P</th><td>1</td></tr>\n<tr><th scope=\"row\">Q</th><td>no value</td></tr>\n<tr><th scope=\"row\">R</th><td>3</td></tr>\n</tbody>\n</table>"
   }
  },
  {
@@ -11434,8 +11436,10 @@
    }
   },
   "expected": {
-   "supported": false,
-   "reason": "null-values"
+   "supported": true,
+   "short": "A radar chart with three axes and one series.",
+   "shortHTML": "A radar chart with three axes and one series.",
+   "detailed": "<h4>Overview</h4>\n<p>This radar chart plots one series across three axes.</p>\n<p>The axes, clockwise from the top, are \"North\", \"East\" and \"West\".</p>\n<p>A legend names the series.</p>\n<h4>Series</h4>\n<ol>\n<li>\"S\", averaging 2. Highest on \"West\", lowest on \"North\". No value on \"East\".\n<ul>\n<li>\"North\": 1</li>\n<li>\"East\": no value</li>\n<li>\"West\": 3</li>\n</ul>\n</li>\n</ol>\n<h4>Data Table</h4>\n<table>\n<caption>Data table for this radar chart</caption>\n<thead><tr><th scope=\"col\">Axis</th><th scope=\"col\">S</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">North</th><td>1</td></tr>\n<tr><th scope=\"row\">East</th><td>no value</td></tr>\n<tr><th scope=\"row\">West</th><td>3</td></tr>\n</tbody>\n</table>"
   }
  },
  {

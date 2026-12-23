@@ -274,7 +274,7 @@ These are the reasons:
 - `object-data`: the data is an object of named values, not a list.
 - `missing-labels`: the category names are missing or empty.
 - `non-string-label`: a category name is not text.
-- `null-values`: a value is `null` on a radar, pie, doughnut or scatter chart, or past the last label of a bar or line chart. A missing value elsewhere on a bar or line chart is described (see [A chart with a missing value](#a-chart-with-a-missing-value)).
+- `null-values`: a whole scatter row is `null`, a value is `null` past the last label (or axis name), or a radar, pie or doughnut list with a `null` is not the same length as its labels. Any other missing value is described (see [A chart with a missing value](#a-chart-with-a-missing-value)).
 - `non-numeric-values`: a value is not a finite number.
 - `multi-dataset-pie`: a pie or doughnut has more than one dataset, which Chart.js draws as rings.
 - `pie-length-mismatch`: a pie has a different number of names and values.
@@ -312,7 +312,7 @@ These are the reasons:
 
 A page-wide Chart.js default that makes a title or an axis title not drawn, drawn under 6 pixels or below 0.2 opacity, or placed at a `position` Chart.js does not lay out (anything but `top`, `bottom`, `left` or `right`) leaves that title in the words and adds a `title-not-seen` warning for it ("The picture does not show the title "Sales by day" clearly.", or "The picture does not show the x-axis title "Day" clearly."). A title the config itself sets under 6 pixels, below 0.2 opacity or at such a `position` is left out of the words with no warning, as `describe(config)` leaves it out. A title that is `display: false` in the config is not in the words, so it is not warned of. An axis title needs `display: true`, as it does in Chart.js. A legend that Chart.js does not draw, or draws in such text, changes only the radar's words ("There is no legend." when it is turned off; a radar legend drawn too small or faint is described with the warning "The picture does not show the legend.") and, for a bar or line chart with one series, whether the short description names that series.
 
-A scatter chart is refused, with one of the reasons above, when its picture would not match the words: a point Chart.js does not draw (a missing or `null` x or y, zero or below on a logarithmic axis, or outside a `min` or `max` the author set), a series hidden by any `hidden` value that is not false, a `min` and `max` that meet, a `showLine` given as a function, numbers with no x, a stacked axis, a second axis, a dataset of another type, or `parsing` set at any level. An axis title drawn in a transparent colour is left out, and the words then say that axis has no title. A tick label function is allowed. A series is named whether or not the legend is drawn. The words give facts only: the points, the series, what each axis shows, the lowest and highest x and y values, and every point in a table. They never say how the two measures relate.
+A scatter chart is refused, with one of the reasons above, when its picture would not match the words: a point Chart.js does not draw (zero or below on a logarithmic axis, or outside a `min` or `max` the author set; a row with no x or y is not a point and is described as such), a series hidden by any `hidden` value that is not false, a `min` and `max` that meet, a `showLine` given as a function, numbers with no x, a stacked axis, a second axis, a dataset of another type, or `parsing` set at any level. An axis title drawn in a transparent colour is left out, and the words then say that axis has no title. A tick label function is allowed. A series is named whether or not the legend is drawn. The words give facts only: the points, the series, what each axis shows, the lowest and highest x and y values, and every point in a table. They never say how the two measures relate.
 
 ## Mermaid diagrams
 
@@ -537,7 +537,17 @@ A line or bar chart can have gaps: a `null` or an `undefined` where a label has 
 
 > The "Visits" series has no value for "Wed".
 
-With five or more gaps in a series, it counts them: `has no value for five of the 10 categories`. Where series have gaps in different places, their averages are not compared. A chart with no values at all is refused with `no-data`. The full rule is in [docs/STANDARD.md](docs/STANDARD.md).
+With five or more gaps in a series, it counts them: `has no value for five of the 10 categories`. Where series have gaps in different places, their averages are not compared.
+
+Radar, pie, doughnut and scatter charts can have gaps too:
+
+> No value on "English".
+>
+> Car has no value, so each share is a share of the other three.
+>
+> One more row has no y value, so it is not a point.
+
+A scatter row that is `null` as a whole is refused. A chart with no values at all is refused with `no-data`. The full rule is in [docs/STANDARD.md](docs/STANDARD.md).
 
 ### A radar chart
 

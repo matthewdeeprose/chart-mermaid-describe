@@ -20,7 +20,7 @@ Three terms help:
 
 ### Cases an ordinary chart can meet
 
-Ordinary decimal values, a reversed index scale, or two curved solid areas are enough to meet these.
+Ordinary decimal values, a reversed index scale, two solid areas or a pie value of 0 are enough to meet these.
 
 #### Two curved solid areas with the back one hidden get no warning
 
@@ -29,6 +29,22 @@ Ordinary decimal values, a reversed index scale, or two curved solid areas are e
 **Example.** `{ type: "line", data: { labels: ["Mon", "Tue", "Wed", "Thu", "Fri"], datasets: [{ label: "Enrolled", data: [30, 32, 35, 33, 36], fill: true, borderColor: "#1f77b4", backgroundColor: "#1f77b4", tension: 0.4 }, { label: "Completed", data: [20, 31, 22, 32, 30], fill: true, borderColor: "#ff7f0e", backgroundColor: "#ff7f0e", tension: 0.4 }] } }`. The picture shows "Enrolled" only, and two orange half-dots for "Completed". Both calls read "A line chart over five days. The "Enrolled" series shows the highest overall values." and give no warning. The words still give every value of both series.
 
 **Why it stays.** `describe(config)` does not work out where a curve runs, so it says nothing about curved areas. We have not found a safe way for `describeChart` to say it either. A see-through fill (`backgroundColor` with some transparency) shows both series.
+
+#### A radar series mostly under another's solid fill gets no warning
+
+**What you see.** A radar chart fills two series with solid colour. The one drawn on top covers most of the other. Neither call says so.
+
+**Example.** `{ type: "radar", data: { labels: ["English", "Maths", "Science", "Art", "PE", "French", "History", "Music", "Drama", "Latin"], datasets: [{ label: "Girls", data: [90, 90, 90, 90, 90, 90, 90, 20, 90, 90], fill: true, borderColor: "#1f77b4", backgroundColor: "#1f77b4" }, { label: "Boys", data: [60, 60, 60, 60, 60, 60, 60, 60, 60, 60], fill: true, borderColor: "#ff7f0e", backgroundColor: "#ff7f0e" }] }, options: { scales: { r: { min: 0, max: 100 } } } }`. "Boys" shows only around "Music". Its other nine points are under "Girls". Neither call gives a warning. The words still give every value of both series.
+
+**Why it stays.** Part of "Boys" can be seen. A warning for the hidden part needs a new sentence and a check on every value. We have not built that. A see-through fill shows both series.
+
+#### A pie value of 0 is told as a segment the picture does not show
+
+**What you see.** A pie chart has a value of 0. `describeChart` says the picture does not show that segment. `describe(config)` does not.
+
+**Example.** `{ type: "pie", data: { labels: ["Bus", "Car", "Walk", "Bike"], datasets: [{ label: "Visits", data: [12, 0, 5, 3], backgroundColor: ["#005c84", "#c65300", "#2e7d32", "#6a1b9a"] }] } }`. `describeChart` says "The picture does not show the "Car" segment." The words give "Car: 0 (0.0%)".
+
+**Why it stays.** The sentence is true, because a value of 0 has no slice to draw. It may not be news to the reader. Leaving it out needs a separate rule for 0, and we have not added one.
 
 #### A reversed index scale is described in the order of the data
 

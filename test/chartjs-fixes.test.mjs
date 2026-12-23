@@ -115,16 +115,17 @@ const simpleBar = (data, labels = ["A", "B", "C"], extra = {}) => ({
 });
 const titled = (text, display) => ({ options: { plugins: { title: display === undefined ? { text } : { text, display } } } });
 
-test("a hole in the data array is refused as a missing value, as an explicit undefined is", () => {
-  const NULL_VALUES = { supported: false, reason: "null-values" };
+test("a hole in the data array is a missing value, as an explicit undefined is", () => {
   const holeInMiddle = [1, , 3];
   const holeAtEnd = [1, 2, 3];
   delete holeAtEnd[2];
-  assert.deepEqual(lib.chartjs.describe(simplePie({}, holeInMiddle)), NULL_VALUES);
-  assert.deepEqual(lib.chartjs.describe(simplePie({}, holeAtEnd)), NULL_VALUES);
+  // A pie describes a hole as a label with no value.
+  const words = (data) => lib.chartjs.describe(simplePie({}, data)).detailed.replace(/<[^>]+>/g, "");
+  assert.match(words(holeInMiddle), /B has no value, so each share is a share of the other two\./);
+  assert.match(words(holeAtEnd), /C has no value, so each share is a share of the other two\./);
   // A bar or line describes a hole as a place with no value.
   assert.match(lib.chartjs.describe(simpleBar(holeInMiddle)).detailed, /The "S" series has no value for "B"\./);
-  assert.deepEqual(lib.chartjs.describe(simplePie({}, [1, undefined, 3])), NULL_VALUES);
+  assert.deepEqual(lib.chartjs.describe(simplePie({}, [1, undefined, 3])), lib.chartjs.describe(simplePie({}, holeInMiddle)));
   assert.equal(lib.chartjs.describe(simplePie({}, [1, 2, 3])).supported, true);
 });
 

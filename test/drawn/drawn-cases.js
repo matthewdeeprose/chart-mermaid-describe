@@ -65,6 +65,22 @@
     "a bar series with no values beside one with values": gapped("bar", [["Girls", [4, 7, 6, 9, 5]], ["Boys", [null, null, null, null, null]]]),
     "a line series with no values beside one with values": gapped("line", [["Girls", [4, 7, 6, 9, 5]], ["Boys", [null, null, null, null, null]]]),
     "a bar and a line with gaps in different places": gapped("bar", [["Sales", [3, 6, null, 8, 5]], ["Target", [5, 6, 5, null, 6], { type: "line" }]]),
+    // Radar, pie, doughnut and scatter gaps.
+    "a radar with one gap": gapped("radar", [["Amy", [7, null, 8, 6, 4]]]),
+    "a radar with two series and different gaps": gapped("radar", [["Amy", [7, null, 8, 6, 4]], ["Ben", [5, 6, null, 7, 3]]]),
+    "a filled radar with a gap": gapped("radar", [["Amy", [7, null, 8, 6, 4], { fill: true }]]),
+    "a radar series with no values beside one with values": gapped("radar", [["Amy", [7, 5, 8, 6, 4]], ["Ben", [null, null, null, null, null]]]),
+    "a radar with one value": gapped("radar", [["Amy", [null, null, 8, null, null]]]),
+    "a pie with one gap": gapped("pie", [["Visits", [12, null, 5, 3, 4], { backgroundColor: ["#005c84", "#c65300", "#2e7d32", "#6a1b9a", "#8d6e63"] }]]),
+    "a doughnut with two gaps": gapped("doughnut", [["Visits", [12, null, 5, null, 4], { backgroundColor: ["#005c84", "#c65300", "#2e7d32", "#6a1b9a", "#8d6e63"] }]]),
+    "a pie with one value left": gapped("pie", [["Visits", [null, null, 5, null, null], { backgroundColor: ["#005c84", "#c65300", "#2e7d32", "#6a1b9a", "#8d6e63"] }]]),
+    "a scatter with gaps": scatter({ data: [{ x: 1, y: 1 }, { x: 2, y: null }, { x: null, y: 3 }, { x: 4, y: 5 }, { x: 5, y: 2 }] }),
+    "a scatter line with a gap": scatter({ showLine: true, data: [{ x: 1, y: 1 }, { x: 2, y: 4 }, { x: 3, y: null }, { x: 4, y: 5 }, { x: 5, y: 2 }] }),
+    "a scatter line with a gap, spanGaps true": scatter({ showLine: true, spanGaps: true, data: [{ x: 1, y: 1 }, { x: 2, y: 4 }, { x: 3, y: null }, { x: 4, y: 5 }] }),
+    // A line that joins across a skipped point, or runs past the last radar axis and round to the first, is still shown.
+    "a radar with one gap and no dots": gapped("radar", [["Amy", [7, null, 8, 6, 4], { pointRadius: 0, fill: false }]]),
+    "a joined scatter across an empty row": scatter({ showLine: true, spanGaps: true, data: [{ x: 10, y: 35 }, { x: null, y: null }, { x: 30, y: 27 }] }),
+    "a joined scatter across an empty row, no dots": scatter({ showLine: true, spanGaps: true, pointRadius: 0, data: [{ x: 10, y: 35 }, { x: null, y: null }, { x: 30, y: 27 }] }),
   };
 
   // Sound charts: describeChart must give describe(config)'s words, to the character, in every way of drawing.

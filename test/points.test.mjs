@@ -120,7 +120,10 @@ test("points: typed-array pairs are read as [x, y], as Chart.js draws them (CD-1
   assert.deepEqual(tableRows(floats.detailed), [["0.1", "0.2"], ["0.3", "0.5"]]);
   // A typed pair first and plain pairs after are all read as pairs (measured drawn); a pair with one number has no y.
   assert.equal(lib.chartjs.describe(scatterOf([new Float64Array([1, 1]), [2, 5], [3, 2]])).supported, true);
-  assert.deepEqual(lib.chartjs.describe(scatterOf([new Float64Array([1, 1]), new Float64Array([2])])), { supported: false, reason: "null-values" });
+  // That row is a gap, so the chart is described and says so.
+  const short = lib.chartjs.describe(scatterOf([new Float64Array([1, 1]), new Float64Array([2])]));
+  assert.equal(short.supported, true);
+  assert.match(short.detailed, /One more row has no y value, so it is not a point\./);
 });
 
 test("points: an option given as a function is described with no warning, since the config cannot say what it returns (CD-113p F1, F3; CD-164-2, register 494); a line option as a function is described with no warning too (CD-164-3, register 495)", () => {
