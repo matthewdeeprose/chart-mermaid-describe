@@ -11,21 +11,48 @@
     <main>
       <h1>chart-describe with Chart.js</h1>
       <p>
-        This page draws one Chart.js line chart. chart-describe reads the same
-        config and writes a short and a detailed description. The numbers are
-        made up.
+        This page draws four Chart.js charts: a line, a doughnut, a radar and a
+        scatter chart. chart-describe writes a short and a detailed description
+        of each one. For the first three it reads the config. For the scatter
+        chart it reads the chart after Chart.js has drawn it, with
+        <code>describeChart</code>. The numbers are made up.
       </p>
 
-      <h2>The chart</h2>
+      <h2>Line chart</h2>
       <div class="chart-box">
         <canvas id="chart" role="img" aria-label=""></canvas>
       </div>
-
-      <h2>The description</h2>
-      <h3>Short description</h3>
+      <h3>Short description of the line chart</h3>
       <div id="short"></div>
-      <h3>Detailed description</h3>
+      <h3>Detailed description of the line chart</h3>
       <div id="detailed"></div>
+
+      <h2>Doughnut chart</h2>
+      <div class="chart-box">
+        <canvas id="doughnut-chart" role="img" aria-label=""></canvas>
+      </div>
+      <h3>Short description of the doughnut chart</h3>
+      <div id="doughnut-short"></div>
+      <h3>Detailed description of the doughnut chart</h3>
+      <div id="doughnut-detailed"></div>
+
+      <h2>Radar chart</h2>
+      <div class="chart-box">
+        <canvas id="radar-chart" role="img" aria-label=""></canvas>
+      </div>
+      <h3>Short description of the radar chart</h3>
+      <div id="radar-short"></div>
+      <h3>Detailed description of the radar chart</h3>
+      <div id="radar-detailed"></div>
+
+      <h2>Scatter chart with a line of best fit</h2>
+      <div class="chart-box">
+        <canvas id="scatter-chart" role="img" aria-label=""></canvas>
+      </div>
+      <h3>Short description of the scatter chart</h3>
+      <div id="scatter-short"></div>
+      <h3>Detailed description of the scatter chart</h3>
+      <div id="scatter-detailed"></div>
     </main>
 
     <script
@@ -40,11 +67,17 @@
     <script src="../src/charts-xychart.js"></script>
     <script src="../src/charts-pie.js"></script>
     <script src="../src/charts-radar.js"></script>
+    <script src="../src/charts-points.js"></script>
     <script src="../src/charts.js"></script>
     <script src="../src/chartjs-read.js"></script>
     <script src="../src/chartjs-cartesian.js"></script>
     <script src="../src/chartjs-proportion.js"></script>
+    <script src="../src/chartjs-radial.js"></script>
+    <script src="../src/chartjs-points.js"></script>
     <script src="../src/chartjs.js"></script>
+    <script src="../src/chartjs-drawn-pixels.js"></script>
+    <script src="../src/chartjs-drawn-keys.js"></script>
+    <script src="../src/chartjs-drawn.js"></script>
     <script src="chartjs-example.js"></script>
   </body>
 </html>

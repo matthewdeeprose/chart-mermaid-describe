@@ -112,16 +112,25 @@ test("every form that draws no legend, or no series name in it, gives the words 
     "font a function": { plugins: { legend: { labels: { font: () => ({ size: 0 }) } } } },
   };
   // Two of the forms are refused since CD-117s (owner rulings 1 and 10, register 398). With `plugins: false` the colours plugin does not run,
-  // so the series is drawn in Chart.js's own 10 per cent black, below the opacity floor. A font from a function cannot be read, so its size
-  // cannot be held to the text limit.
-  const refused = ["plugins false", "font a function"];
+  // so the series is drawn in Chart.js's own 10 per cent black. A font from a function cannot be read, so its size
+  // cannot be held to the text limit. A third since CD-123: a `generateLabels` names the legend's entries itself, so the legend can name the
+  // series as something else (CD-120a A13; owner ruling 1, register 409).
+  // Since CD-164 (register 492) `plugins: false` is no longer refused: the series is still drawn in 10 per cent black, so the chart is described
+  // from its data. The pale series shows, so there is no warning, and its data words are the legend-off words.
+  const refused = ["font a function", "generateLabels"];
   for (const type of ["bar", "line"]) {
     const off = lib.chartjs.describe(legendOff(type));
     assert.equal(off.supported, true, type);
     for (const [name, options] of Object.entries(forms)) {
+      if (name === "plugins false") continue;
       const expected = refused.includes(name) ? { supported: false, reason: "invalid-config" } : off;
       assert.deepEqual(lib.chartjs.describe(oneSeries(type, options)), expected, `${type}, ${name}`);
     }
+    const unseen = lib.chartjs.describe(oneSeries(type, forms["plugins false"]));
+    assert.equal(unseen.supported, true, `${type}, plugins false: described`);
+    assert.equal((unseen.warnings || []).some((w) => w.kind === "series-not-seen"), false, `${type}, plugins false: no warning`);
+    const words = unseen.dataOnly || unseen;
+    assert.deepEqual({ short: words.short, shortHTML: words.shortHTML, detailed: words.detailed }, { short: off.short, shortHTML: off.shortHTML, detailed: off.detailed }, `${type}, plugins false: the legend-off words`);
   }
 });
 

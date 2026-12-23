@@ -25,43 +25,55 @@ const subtitle = (s) => ({ plugins: { subtitle: { display: true, text: "S", ...s
 // ruling B: padding 25, title and subtitle text 30
 // ---------------------------------------------------------------------
 
-test("padding is held to 25 for the layout, the title and the subtitle, on every chart type", () => {
+// CD-164-3 (register 495, ruling 495-1): a size over its limit is no longer refused. It was described with one `oversized` warning, in the drawn call's own words.
+// CD-166 (ruling 498-1; CD-165 T11 looked at twelve and each was a plain chart): it is now described with NO warning at all, the data words the at-limit chart's.
+const things = (got) => (got.warnings || []).filter((w) => w.kind === "oversized").map((w) => w.thing);
+const words = (got) => got.dataOnly || { short: got.short, shortHTML: got.shortHTML, detailed: got.detailed };
+/** A chart at its limit beside the same chart over it: both described with no warning, and the same data words. */
+function overTheLimit(config, atLimit, name) {
+  const plain = describe(atLimit);
+  assert.equal(plain.supported, true, `${name}: at the limit it is described`);
+  assert.deepEqual(things(plain), [], `${name}: at the limit it has no oversized warning`);
+  const over = describe(config);
+  assert.equal(over.supported, true, `${name}: over the limit it is described`);
+  assert.equal(over.warnings, undefined, `${name}: over the limit it has no warning at all`);
+  assert.deepEqual(words(over), words(plain), `${name}: its data words are the at-limit chart's`);
+}
+
+test("padding is held to 25 for the layout, the title and the subtitle, on every chart type: over 25 is described, with no warning (CD-166)", () => {
   const pairs = {
-    "layout padding": [{ layout: { padding: 25 } }, { layout: { padding: 26 } }],
-    "layout padding, widest side": [{ layout: { padding: { top: 25, x: 10 } } }, { layout: { padding: { top: 5, y: 26 } } }],
-    "title padding": [title({ padding: 25 }), title({ padding: 26 })],
-    "title padding, one side": [title({ padding: { bottom: 25 } }), title({ padding: { bottom: 26 } })],
-    "subtitle padding": [subtitle({ padding: 25 }), subtitle({ padding: 26 })],
-    "subtitle padding, one side": [subtitle({ padding: { top: 25 } }), subtitle({ padding: { top: 26 } })],
+    "layout padding": [{ layout: { padding: 25 } }, { layout: { padding: 26 } }, "the space round the chart"],
+    "layout padding, widest side": [{ layout: { padding: { top: 25, x: 10 } } }, { layout: { padding: { top: 5, y: 26 } } }, "the space round the chart"],
+    "title padding": [title({ padding: 25 }), title({ padding: 26 }), "the space round the title"],
+    "title padding, one side": [title({ padding: { bottom: 25 } }), title({ padding: { bottom: 26 } }), "the space round the title"],
+    "subtitle padding": [subtitle({ padding: 25 }), subtitle({ padding: 26 }), "the space round the subtitle"],
+    "subtitle padding, one side": [subtitle({ padding: { top: 25 } }), subtitle({ padding: { top: 26 } }), "the space round the subtitle"],
   };
   for (const type of TYPES) {
-    for (const [name, [atLimit, over]] of Object.entries(pairs)) {
-      assert.equal(describe(one(type, atLimit)).supported, true, `${type}, ${name}, at 25`);
-      assert.deepEqual(describe(one(type, over)), INVALID, `${type}, ${name}, at 26`);
-    }
+    for (const [name, [atLimit, over]] of Object.entries(pairs)) overTheLimit(one(type, over), one(type, atLimit), `${type}, ${name}, at 26`);
   }
 });
 
-test("the old padding limit of 50 now refuses, and a title that is not drawn is still not tested", () => {
+test("the old padding limit of 50 is over the limit too, and a title that is not drawn is still not tested", () => {
   for (const type of TYPES) {
-    assert.deepEqual(describe(one(type, { layout: { padding: 50 } })), INVALID, type);
-    assert.deepEqual(describe(one(type, title({ padding: 50 }))), INVALID, type);
+    overTheLimit(one(type, { layout: { padding: 50 } }), one(type), type);
+    overTheLimit(one(type, title({ padding: 50 })), one(type, title({})), type);
     const off = { plugins: { title: { display: false, text: "T", padding: 50, font: { size: 100 } }, subtitle: { text: "S", padding: 50, font: { size: 100 } } } };
     assert.deepEqual(describe(one(type, off)), describe(one(type)), `${type}, title and subtitle off`);
   }
 });
 
-test("the chart title and subtitle text is held to 30, and the old limit of 100 refuses", () => {
+test("the chart title and subtitle text is held to 30, and the old limit of 100 is over it: over 30 is described, with no warning (CD-166)", () => {
   for (const type of TYPES) {
     for (const make of [title, subtitle]) {
       assert.equal(describe(one(type, make({ font: { size: 30 } }))).supported, true, `${type}, ${make.name}, 30`);
       assert.equal(describe(one(type, make({ font: { size: "30px" } }))).supported, true, `${type}, ${make.name}, "30px"`);
-      for (const size of [31, 50, 100, 101]) assert.deepEqual(describe(one(type, make({ font: { size } }))), INVALID, `${type}, ${make.name}, ${size}`);
+      for (const size of [31, 50, 100, 101]) overTheLimit(one(type, make({ font: { size } })), one(type, make({ font: { size: 30 } })), `${type}, ${make.name}, ${size}`);
     }
   }
 });
 
-test("the legend, axis title and tick text limits did not move: 100 passes and 101 is refused", () => {
+test("the legend, axis title and tick text limits did not move: 100 passes and 101 is described, with no warning (CD-166)", () => {
   const pairs = {
     "legend text": [{ plugins: { legend: { labels: { font: { size: 100 } } } } }, { plugins: { legend: { labels: { font: { size: 101 } } } } }],
     "axis title text": [{ scales: { y: { title: { display: true, text: "R", font: { size: 100 } } } } }, { scales: { y: { title: { display: true, text: "R", font: { size: 101 } } } } }],
@@ -70,11 +82,11 @@ test("the legend, axis title and tick text limits did not move: 100 passes and 1
   for (const type of ["bar", "line"]) {
     for (const [name, [atLimit, over]] of Object.entries(pairs)) {
       assert.equal(describe(one(type, atLimit)).supported, true, `${type}, ${name}, 100`);
-      assert.deepEqual(describe(one(type, over)), INVALID, `${type}, ${name}, 101`);
+      overTheLimit(one(type, over), one(type, atLimit), `${type}, ${name}, 101`);
     }
   }
   assert.equal(describe(one("pie", pairs["legend text"][0])).supported, true, "pie, legend text, 100");
-  assert.deepEqual(describe(one("pie", pairs["legend text"][1])), INVALID, "pie, legend text, 101");
+  overTheLimit(one("pie", pairs["legend text"][1]), one("pie", pairs["legend text"][0]), "pie, legend text, 101");
 });
 
 test("the title text limit is its own constant and its own test, used only for the title and subtitle", () => {
@@ -141,9 +153,9 @@ test("the transitions that only run on a hover, a resize or a show are not refus
   }
 });
 
-test("a loop beside the other animation refusals changes none of them: a long delay, a duration and an end value are still refused", () => {
-  assert.deepEqual(describe(one("bar", { animation: { delay: 60000 } })), INVALID);
-  assert.deepEqual(describe(one("bar", { animation: { duration: 1e9 } })), INVALID);
+test("a loop beside the other animation refusals changes none of them: an end value is still refused, and a long delay or duration is not (register 498-3)", () => {
+  assert.equal(describe(one("bar", { animation: { delay: 60000 } })).supported, true);
+  assert.equal(describe(one("bar", { animation: { duration: 1e9 } })).supported, true);
   assert.deepEqual(describe(one("bar", { animations: { numbers: { to: 0 } } })), INVALID);
   assert.equal(describe(one("bar", { animation: { delay: 100, duration: 500 } })).supported, true);
   assert.equal(describe(one("bar", { animation: false })).supported, true);

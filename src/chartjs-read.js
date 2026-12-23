@@ -512,9 +512,10 @@
   const FLOORS = Object.freeze({
     TEXT_SIZE: 6, // pixels
     POINT_RADIUS: 1, // pixels
-    LINE_WIDTH: 1, // pixels: a line, a border, a bar's thickness
-    OPACITY: 0.2, // a colour's alpha, 0 to 1
-    PIXEL_RATIO: 0.5,
+    LINE_WIDTH: 1, // pixels: the shortest dash that counts (a line's, a border's and a bar's WIDTH is absent only at 0: lineIsBelowFloor, CD-166)
+    OPACITY: 0.2, // a text colour's alpha, 0 to 1
+    MARK_OPACITY: 0.05, // a mark's alpha (a bar, a line, a point, an area, a segment): a pale mark still shows
+    PIXEL_RATIO: 0.3, // CD-166 (ruling 498-1): the picture is blurred past reading its text under this, and a plain chart is a little soft at 0.49
   });
 
   /**
@@ -541,8 +542,12 @@
 
   const textIsBelowFloor = (size) => size < FLOORS.TEXT_SIZE;
   const pointIsBelowFloor = (radius) => radius < FLOORS.POINT_RADIUS;
-  const lineIsBelowFloor = (width) => width < FLOORS.LINE_WIDTH;
+  // CD-166 (ruling 498-1: say "hidden" only where it surely is): a line, a border or a bar's thickness is absent only at a width of 0 or less. One
+  // under a pixel is drawn, thin (CD-165 T5 looked at 0.99 and 0.5). A dash's own length keeps the one-pixel floor: that is a length, not a width.
+  const lineIsBelowFloor = (width) => width <= 0;
+  const dashLengthIsBelowFloor = (length) => length < FLOORS.LINE_WIDTH;
   const opacityIsBelowFloor = (alpha) => alpha < FLOORS.OPACITY;
+  const markIsBelowFloor = (alpha) => alpha < FLOORS.MARK_OPACITY;
   const pixelRatioIsBelowFloor = (ratio) => ratio < FLOORS.PIXEL_RATIO;
   const paddingIsOverLimit = (padding) => padding > LIMITS.PADDING;
   const textIsOverLimit = (size) => size > LIMITS.TEXT_SIZE;
@@ -551,9 +556,31 @@
   const legendLabelPaddingIsOverLimit = (padding) => padding > LIMITS.LEGEND_LABEL_PADDING;
   const pointIsOverLimit = (radius) => radius > LIMITS.POINT_RADIUS;
   const lineIsOverLimit = (width) => width > LIMITS.LINE_WIDTH;
+  // CD-166-2 (ruling 499-3): at this width or over, one line of two or more covers the other's points or the legend's text (looked at by picture).
+  const lineCoversPlot = (width) => width >= LIMITS.LINE_WIDTH;
   const gridLineIsOverLimit = (width) => width > LIMITS.GRID_LINE_WIDTH;
   const animationIsOverLimit = (milliseconds) => milliseconds > LIMITS.ANIMATION_MS;
   const tickCountIsOverLimit = (count) => count > LIMITS.TICK_COUNT;
+
+  /**
+   * A point under SMALL_POINT.RADIUS pixels counts as seen only when its fill, or a border it draws, is at least SMALL_POINT.OPACITY opaque
+   * (owner ruling 3, register 407: the radius floor and the opacity floor met together left 4 faint pixels across three marks, CD-120p).
+   */
+  const SMALL_POINT = Object.freeze({ RADIUS: 2, OPACITY: 0.5 });
+
+  /**
+   * Is a point too small and too faint to see? True for a radius under SMALL_POINT.RADIUS whose fill alpha and border alpha are both under
+   * SMALL_POINT.OPACITY. `borderAlpha` is null (or 0) when no border is drawn.
+   * @param {number} radius - The point's radius in pixels
+   * @param {number|null} fillAlpha - Its fill's alpha, or null when the fill does not count (a stroked style)
+   * @param {number|null} borderAlpha - Its border's alpha, or null when it draws no border
+   * @returns {boolean}
+   */
+  function smallPointIsFaint(radius, fillAlpha, borderAlpha) {
+    if (!(radius < SMALL_POINT.RADIUS)) return false;
+    const strong = (alpha) => typeof alpha === "number" && alpha >= SMALL_POINT.OPACITY;
+    return !strong(fillAlpha) && !strong(borderAlpha);
+  }
 
   // ---------------------------------------------------------------------
   // A colour's opacity
@@ -639,12 +666,355 @@
   const sameColourText = (a, b) => typeof a === "string" && typeof b === "string" && a.replace(/\s+/g, "").toLowerCase() === b.replace(/\s+/g, "").toLowerCase();
 
   // ---------------------------------------------------------------------
+  // A colour as a canvas draws it: red, green, blue and alpha (CD-120d F6, CD-122d D3; owner ruling 1, register 409)
+  // ---------------------------------------------------------------------
+
+  // The CSS named colours with their values (CSS Color 4), so one colour in two spellings ("red", "#f00", "rgb(255,0,0)") reads as one colour
+  // without a canvas. Checked against a canvas's own reading of every name in CD-123.
+  const NAMED_VALUES = Object.freeze(
+    Object.fromEntries(
+      (
+        "aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd " +
+        "blue:0000ff blueviolet:8a2be2 brown:a52a2a burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 " +
+        "cornflowerblue:6495ed cornsilk:fff8dc crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 " +
+        "darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 " +
+        "darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3 " +
+        "deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 dodgerblue:1e90ff firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 " +
+        "fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 gray:808080 green:008000 greenyellow:adff2f grey:808080 " +
+        "honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 " +
+        "lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2 lightgray:d3d3d3 lightgreen:90ee90 " +
+        "lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 lightslategrey:778899 " +
+        "lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6 magenta:ff00ff maroon:800000 mediumaquamarine:66cdaa " +
+        "mediumblue:0000cd mediumorchid:ba55d3 mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a " +
+        "mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead " +
+        "navy:000080 oldlace:fdf5e6 olive:808000 olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 " +
+        "paleturquoise:afeeee palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 " +
+        "purple:800080 rebeccapurple:663399 red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 " +
+        "seagreen:2e8b57 seashell:fff5ee sienna:a0522d silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa " +
+        "springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0 violet:ee82ee wheat:f5deb3 " +
+        "white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32"
+      )
+        .split(" ")
+        .map((pair) => pair.split(":")),
+    ),
+  );
+  const CHANNEL_MAX = 255;
+  const PERCENT_WHOLE = 100;
+  const HUE_TURN_DEGREES = 360;
+  const HUE_UNITS = Object.freeze({ deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 });
+
+  /** A hex string of 3, 4, 6 or 8 digits as [r, g, b, a], each channel 0 to 255 and the alpha 0 to 1. */
+  function hexToRGBA(text) {
+    const digits = text.slice(1);
+    const long = digits.length > 4 ? digits : digits.replace(/./g, (d) => d + d);
+    const channel = (i) => Number.parseInt(long.slice(i * 2, i * 2 + 2), 16);
+    return [channel(0), channel(1), channel(2), long.length === 8 ? channel(3) / CHANNEL_MAX : 1];
+  }
+
+  /** A hue, a saturation and a lightness (0 to 1 each, hue in degrees) as red, green and blue, 0 to 255 (the CSS formula). */
+  function hslToRGB(hue, saturation, lightness) {
+    const h = (((hue % HUE_TURN_DEGREES) + HUE_TURN_DEGREES) % HUE_TURN_DEGREES) / 30;
+    const a = saturation * Math.min(lightness, 1 - lightness);
+    const f = (n) => {
+      const k = (n + h) % 12;
+      return (lightness - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * CHANNEL_MAX;
+    };
+    return [f(0), f(8), f(4)];
+  }
+
+  /**
+   * A colour string as a canvas draws it: [red, green, blue, alpha], each colour 0 to 255 and rounded as a canvas holds it, the alpha 0 to 1.
+   * It reads what readColourAlpha reads, and null for the same strings (one it cannot read).
+   * @param {*} colour - A colour as written in a config
+   * @returns {Array<number>|null}
+   */
+  function readColourRGBA(colour) {
+    const alpha = readColourAlpha(colour);
+    if (alpha === null) return null;
+    const text = colour.trim().toLowerCase();
+    const clamp = (v) => Math.round(Math.min(CHANNEL_MAX, Math.max(0, v)));
+    if (text === TRANSPARENT) return [0, 0, 0, 0];
+    if (NAMED_VALUES[text]) return [...hexToRGBA(`#${NAMED_VALUES[text]}`).slice(0, 3), 1];
+    if (HEX_COLOUR.test(text)) return hexToRGBA(text).map((v, i) => (i < 3 ? clamp(v) : v));
+    const parts = /^(rgb|hsl)a?\(\s*([^)]*)\)$/.exec(text);
+    if (!parts) return null;
+    const values = parts[2].split(/\s*[,/]\s*|\s+/).filter(Boolean).slice(0, 3);
+    const number = (part) => Number.parseFloat(part);
+    if (parts[1] === "rgb") return [...values.map((part) => clamp(part.endsWith("%") ? (number(part) * CHANNEL_MAX) / PERCENT_WHOLE : number(part))), alpha];
+    const unit = /[a-z]+$/.exec(values[0]);
+    const hue = number(values[0]) * (unit ? HUE_UNITS[unit[0]] : 1);
+    return [...hslToRGB(hue, number(values[1]) / PERCENT_WHOLE, number(values[2]) / PERCENT_WHOLE).map(clamp), alpha];
+  }
+
+  /** The 8-bit alpha a canvas keeps for an alpha of 0 to 1. */
+  const alphaByte = (alpha) => Math.round(alpha * CHANNEL_MAX);
+
+  /** Two colours a canvas draws the same: the same red, green and blue, and the same alpha to the canvas's 8 bits; both fully clear are one. */
+  function sameDrawnColour(a, b) {
+    const [x, y] = [readColourRGBA(a), readColourRGBA(b)];
+    if (x === null || y === null) return false;
+    if (alphaByte(x[3]) === 0 && alphaByte(y[3]) === 0) return true;
+    return x[0] === y[0] && x[1] === y[1] && x[2] === y[2] && alphaByte(x[3]) === alphaByte(y[3]);
+  }
+
+  // The most a red, green or blue channel may differ for two colours to be told as one. Measured on 36 pictures: a move of 5 can be told
+  // apart in neighbouring pie segments with no border, so the step is 2.
+  const SAME_COLOUR_STEP = 2;
+
+  /** Two canvas colours [r, g, b, a] a reader cannot tell apart: one opacity, and no channel more than SAME_COLOUR_STEP away. */
+  const coloursClose = (a, b) => alphaByte(a[3]) === alphaByte(b[3]) && [0, 1, 2].every((i) => Math.abs(a[i] - b[i]) <= SAME_COLOUR_STEP);
+
+  /**
+   * The things drawn in one colour. Each member carries its index, its kind (bar with bar only, and so on) and the colours of what it draws, by
+   * part: `{ fill, border }` for a bar, `{ line, points, pointBorders, area }` for a line, scatter or radar series, `{ fill }` for a pie segment. In config order, a member joins the first group in which it is close to every member already there,
+   * else it starts a new one, so there are no chains. Two members match when they are of one kind, draw the same parts and each part is close.
+   * A member with no part to compare is left out.
+   * @param {Array<{index: number, kind: string, colours: Object}|null>} members - in config order; null is a member that is not compared
+   * @returns {number[][]} the indexes of each group of two or more
+   */
+  function groupsInOneColour(members) {
+    const parts = (member) => Object.keys(member.colours).sort().join();
+    const matches = (a, b) => a.kind === b.kind && parts(a) === parts(b) && Object.keys(a.colours).every((part) => coloursClose(a.colours[part], b.colours[part]));
+    const groups = [];
+    for (const member of members) {
+      if (member === null || Object.keys(member.colours).length === 0) continue;
+      const group = groups.find((found) => found.every((other) => matches(other, member)));
+      if (group) group.push(member);
+      else groups.push([member]);
+    }
+    return groups.filter((group) => group.length > 1).map((group) => group.map((member) => member.index));
+  }
+
+  // Point styles that draw with their border alone, so their fill is not seen.
+  const BORDER_ONLY_STYLES = Object.freeze(["cross", "crossRot", "dash", "line", "star"]);
+  const UNSET_COLOUR = "rgba(0,0,0,0.1)";
+  const UNSET_POINT = Object.freeze({ radius: 3, borderWidth: 1 });
+
+  /**
+   * The colours of what a series with a line and points draws, by part, each only where it is drawn: `line` where the caller says a line a reader
+   * can see is drawn; `points` (the fill) and `pointBorders` where a point of 1 pixel radius or more is drawn and that part shows; `area` where the
+   * series fills under or around its line, at any opacity above 0. Null where a colour or width of a part is a list or a function, or cannot be
+   * read, or where `fill` is an object (it can hold two colours): the series is then not compared.
+   * @param {Object} config - A Chart.js config
+   * @param {number} datasetIndex - The dataset's index
+   * @param {{lineShows: boolean, count: number, fillDefault: *}} drawn - whether the line shows, how many points the series has, and the fill a
+   *   series of this type has where none is set (radar fills by default; line and scatter do not)
+   * @returns {Object|null}
+   */
+  function drawnColoursOf(config, datasetIndex, { lineShows, count, fillDefault = false }) {
+    // A border width written as anything but one number (a list, a function) leaves the series uncompared.
+    const widthIsUnread = (element) => {
+      const option = readOption(config, datasetIndex, "borderWidth", { element });
+      return option.found && !isPlainNumber(option.value);
+    };
+    const colourOf = (name, element) => {
+      const option = readOption(config, datasetIndex, name, { element });
+      const value = option.found ? option.value : UNSET_COLOUR;
+      return typeof value === "string" ? readColourRGBA(value) : null;
+    };
+    const plain = (name, index) => {
+      const option = readPlainOption(config, datasetIndex, name, "point", index);
+      return option.cannotRead ? null : { value: option.found ? option.value : UNSET_POINT[name] };
+    };
+    const colours = {};
+    if (lineShows) {
+      colours.line = colourOf("borderColor", "line");
+      if (colours.line === null || widthIsUnread("line")) return null;
+    }
+    const fillOption = readPlainOption(config, datasetIndex, "fill", "line", datasetIndex);
+    if (fillOption.cannotRead) return null;
+    const area = fillOption.found ? fillOption.value : fillDefault;
+    const plugins = config.options && config.options.plugins;
+    const fillerIsOff = !!plugins && plugins.filler === false;
+    if (!fillerIsOff && count > 1 && area !== false && area !== null && area !== undefined) {
+      if (typeof area === "object") return null;
+      const colour = colourOf("backgroundColor", "line");
+      if (colour === null) return null;
+      if (colour[3] > 0) colours.area = colour;
+    }
+    let point = null;
+    for (let index = 0; index < count && point === null; index += 1) {
+      const [radius, style] = [plain("radius", index), plain("pointStyle", index)];
+      if (radius === null || style === null) return null;
+      if (isPlainNumber(radius.value) && !pointIsBelowFloor(radius.value) && style.value !== false) point = { index, style: style.value };
+    }
+    if (point === null) return colours;
+    const [fill, border, width] = [colourOf("backgroundColor", "point"), colourOf("borderColor", "point"), plain("borderWidth", point.index)];
+    if (fill === null || border === null || width === null || widthIsUnread("point")) return null;
+    if (!BORDER_ONLY_STYLES.includes(point.style) && !markIsBelowFloor(fill[3])) colours.points = fill;
+    if (isPlainNumber(width.value) && !lineIsBelowFloor(width.value) && !markIsBelowFloor(border[3])) colours.pointBorders = border;
+    return colours;
+  }
+
+  /**
+   * The colour a canvas shows where `top` is drawn over `under` (source-over), as [r, g, b, a]; null when either cannot be read. Used to
+   * compare a border with the fill it is drawn over (CD-122d D3: a red border at half opacity over a red fill is red).
+   */
+  function colourOver(top, under) {
+    const [t, u] = [readColourRGBA(top), readColourRGBA(under)];
+    if (t === null || u === null) return null;
+    const alpha = t[3] + u[3] * (1 - t[3]);
+    if (alpha === 0) return [0, 0, 0, 0];
+    const mix = (i) => Math.round((t[i] * t[3] + u[i] * u[3] * (1 - t[3])) / alpha);
+    return [mix(0), mix(1), mix(2), alpha];
+  }
+
+  /** Is a border drawn over a fill a colour a reader can tell from the fill: the two as drawn differ? False when either cannot be read. */
+  function borderStandsOut(borderColour, fillColour) {
+    const over = colourOver(borderColour, fillColour);
+    const fill = readColourRGBA(fillColour);
+    if (over === null || fill === null) return false;
+    return !(over[0] === fill[0] && over[1] === fill[1] && over[2] === fill[2] && alphaByte(over[3]) === alphaByte(fill[3]));
+  }
+
+  // ---------------------------------------------------------------------
+  // A dash pattern, as a canvas uses it (owner ruling 5, register 413)
+  // ---------------------------------------------------------------------
+
+  /**
+   * How much of a dashed line or border must be drawn for a reader to see it (owner ruling 5, register 413): at least 1 pixel in every 20 of
+   * its length (`SEEN`); a dash drawn for 95% or more of its length counts as a solid line where it covers another mark (`SOLID`).
+   */
+  const DASH_SHARE = Object.freeze({ SEEN: 1 / 20, SOLID: 0.95 });
+
+  /**
+   * The dash pattern a canvas strokes with, or null for a solid line. A canvas ignores a list holding a value that is not a finite number of 0
+   * or more (the line stays solid); it repeats an odd-length list to make it even; a pattern whose values add to 0 is solid. A round or
+   * square cap (`capWidth`, the line's width) adds half the width to each end of every dash, so a dash of 0 draws a dot (CD-122a: a dotted
+   * line `[0, 8]` with round caps drew 1,094 pixels).
+   * @param {*} dash - A `borderDash` option
+   * @param {number} [capWidth] - The line's width when its cap is round or square; 0 for a butt cap
+   * @returns {Array<number>|null}
+   */
+  function readDashPattern(dash, capWidth = 0) {
+    if (!Array.isArray(dash) || dash.length === 0) return null;
+    if (!dash.every((v) => isPlainNumber(v) && v >= 0)) return null;
+    const even = dash.length % 2 === 1 ? [...dash, ...dash] : dash.slice();
+    if (even.reduce((sum, v) => sum + v, 0) <= 0) return null;
+    if (!(capWidth > 0)) return even;
+    // Each dash grows by the cap at both ends, taken from the gaps beside it.
+    return even.map((v, i) => (i % 2 === 0 ? v + capWidth : Math.max(0, v - capWidth)));
+  }
+
+  /** The share of its length a dash pattern draws: 1 for a solid line. */
+  function dashShare(pattern) {
+    if (pattern === null) return 1;
+    const period = pattern.reduce((sum, v) => sum + v, 0);
+    return pattern.reduce((sum, v, i) => sum + (i % 2 === 0 ? v : 0), 0) / period;
+  }
+
+  /**
+   * Does a dash pattern draw a line a reader can see, read from the pattern alone: its longest dash at least the line floor long, and at least
+   * DASH_SHARE.SEEN of its length drawn (owner ruling 5, register 413). A solid line does.
+   */
+  const dashIsSeen = (pattern) => pattern === null || (pattern.some((v, i) => i % 2 === 0 && !dashLengthIsBelowFloor(v)) && dashShare(pattern) >= DASH_SHARE.SEEN);
+
+  /** Does a dash pattern count as a solid line where it covers another mark (owner ruling 5, register 413)? */
+  const dashCountsAsSolid = (pattern) => dashShare(pattern) >= DASH_SHARE.SOLID;
+
+  // ---------------------------------------------------------------------
+  // Names a reader cannot tell apart (CD-120p P7, CD-122a B10, CD-122d R10)
+  // ---------------------------------------------------------------------
+
+  // Characters a page draws as nothing or as a space: soft hyphen, joiners and marks of no width, direction marks, the byte order mark.
+  const INVISIBLE_CHARACTERS = /[­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁯ㅤ︀-️﻿ﾠ]/g;
+
+  /**
+   * A name as a reader hears or reads it: letter case folded, invisible characters taken out, every run of spaces (a no-break space included)
+   * one space, the spaces round it gone. Null for a name that is not text or a number, or that is heard as nothing (the builders word a
+   * blank name as unlabelled themselves).
+   */
+  function spokenName(name) {
+    if (typeof name !== "string" && typeof name !== "number") return null;
+    const heard = String(name).normalize("NFKC").replace(INVISIBLE_CHARACTERS, "").replace(/\s+/g, " ").trim().toLowerCase();
+    return heard === "" ? null : heard;
+  }
+
+  /**
+   * The first two names a reader cannot tell apart: written differently, heard alike (letter case, spaces, invisible characters). Two names
+   * written the same are not here: the words tell those apart themselves ("Sales" (series 1)).
+   * @param {Array} names - The names, in order
+   * @returns {Array<number>|null} [first, second] indexes, or null
+   */
+  function namesHeardAlike(names) {
+    const heard = names.map(spokenName);
+    for (let j = 0; j < names.length; j += 1) {
+      if (heard[j] === null) continue;
+      for (let i = 0; i < j; i += 1) {
+        if (heard[i] === heard[j] && String(names[i]) !== String(names[j])) return [i, j];
+      }
+    }
+    return null;
+  }
+
+  // The largest clip edge, in pixels, a canvas still draws with (CD-120d F5: 1e35 drew a doughnut whole and 1e40 drew nothing; CD-122d: 2e35
+  // and 1e36 drew whole). CD-123 measured between: a doughnut, a bar and a line drew whole at 1e37 and 1e38 and drew nothing at 3e38 and above
+  // (Chromium 148), so the line is the largest value measured to draw.
+  const MAX_CLIP_PIXELS = 1e38;
+
+  /**
+   * The smallest side of a padding, read as readPadding reads it: one number, or the object's sides. 0 when not set; null when it cannot be read.
+   * A negative side pushes a title or the plot off the canvas (CD-122a B8; seat 59's decision, register 410). Register 495: a title or axis title
+   * with one is no longer refused; readTitleBlock and readAxisTitle give it `unseen`, and the front door tells it as a title-not-seen warning.
+   */
+  function readLeastPadding(padding) {
+    if (padding === undefined || padding === null) return 0;
+    if (isPlainNumber(padding)) return padding;
+    if (typeof padding !== "object" || Array.isArray(padding)) return null;
+    let least = 0;
+    for (const side of ["top", "right", "bottom", "left", "x", "y"]) {
+      const value = padding[side];
+      if (value === undefined || value === null) continue;
+      if (!isPlainNumber(value)) return null;
+      least = Math.min(least, value);
+    }
+    return least;
+  }
+
+  // The four edges a title or an axis can sit on.
+  const TITLE_SIDES = Object.freeze(["top", "right", "bottom", "left"]);
+
+  /**
+   * The padding on one side, as Chart.js's toPadding reads it: the side's own value, else the `x` or `y` beside it; 0 when none is set; null when
+   * the value cannot be read (CD-166).
+   * @param {*} padding - A `padding` option
+   * @param {string} side - "top", "right", "bottom" or "left"
+   * @returns {number|null}
+   */
+  function readPaddingSide(padding, side) {
+    if (padding === undefined || padding === null) return 0;
+    if (isPlainNumber(padding)) return padding;
+    if (typeof padding !== "object" || Array.isArray(padding)) return null;
+    const pair = side === "top" || side === "bottom" ? "y" : "x";
+    const own = padding[side] !== undefined ? padding[side] : padding[pair];
+    if (own === undefined || own === null) return 0;
+    return isPlainNumber(own) ? own : null;
+  }
+
+  /**
+   * Does a negative padding move a title's text off the canvas by at least the text's own size (CD-166, ruling 498-1)? Only the side that moves
+   * the text counts. Chart.js 4.5.1 draws the title's middle half a line plus the box's own `padding.top` in from the edge it is laid against,
+   * and from the bottom edge by `padding.bottom` for a title or an axis at the bottom (the drawn call's drawnAxisTitle reads it the same way), so
+   * a padding on the other side only resizes the box. A padding that cannot be read, or a size that cannot, says nothing.
+   * @param {*} padding - The title's `padding` option
+   * @param {string} position - Where the title or axis sits: "top", "right", "bottom" or "left"
+   * @param {number|null} size - The text's size in pixels, from readFontSize
+   * @returns {boolean}
+   */
+  function paddingMovesTextOff(padding, position, size) {
+    if (size === null || !isPlainNumber(size)) return false;
+    const moved = readPaddingSide(padding, position === "bottom" ? "bottom" : "top");
+    return moved !== null && moved <= -size;
+  }
+
+  // ---------------------------------------------------------------------
   // Text Chart.js draws: its size, its colour, and whether a reader can see it
   // ---------------------------------------------------------------------
 
   // Chart.js's own font size (Chart.defaults.font.size). A chart's `options.font` does not change the size of a title, a legend entry or an axis
   // title (measured in 4.5.1: each stays 12px), so it is not read.
   const DEFAULT_FONT_SIZE = 12;
+  const AXIS_TITLE_PADDING_SHARE = 0.5;
 
   /** What a reading of some text says: it is drawn and can be seen, it is not shown, or the config cannot be trusted to say. */
   const TEXT = Object.freeze({ SHOWN: "shown", NOT_SHOWN: "not-shown", REFUSED: "refused" });
@@ -708,41 +1078,97 @@
    * The chart's title or subtitle, as Chart.js 4.5.1 draws it. `text` is the title's text when a reader can see it, and undefined when it is
    * not drawn, is drawn below a floor, or its `display` comes from a function (Chart.js resolves that; the config cannot say). `refused` is true
    * when the block may be drawn and its padding or text size is over a limit, or its size or colour cannot be read. A title's colour is its own
-   * `color` or Chart.js's grey: `options.color` does not reach it (measured).
+   * `color` or Chart.js's grey: `options.color` does not reach it (measured). `unseen` is present (true) only for a title drawn with a negative
+   * padding side, which lays it off the canvas: its text is kept, and the picture may not show it (register 495).
    * @param {Object} options - `config.options`, or an empty object
    * @param {string} key - "title" or "subtitle"
-   * @returns {{text: *, refused: boolean}}
+   * @returns {{text: *, refused: boolean, unseen?: boolean}}
    */
   function readTitleBlock(options, key) {
     const absent = { text: undefined, refused: false };
     const block = isOptionObject(options.plugins) ? options.plugins[key] : undefined;
     if (!isOptionObject(block) || !block.display) return absent;
     const padding = readPadding(block.padding);
-    if (padding === null || paddingIsOverLimit(padding)) return { text: undefined, refused: true };
-    const visibility = readTextVisibility(block.font, block.color, titleTextIsOverLimit);
+    // Register 495: a padding or a text size over its limit no longer refuses; it is listed in `oversized` and the front door tells it as a warning.
+    // A padding, a size or a colour that cannot be read still refuses.
+    if (padding === null) return { text: undefined, refused: true };
+    const oversized = [];
+    if (paddingIsOverLimit(padding)) oversized.push(key === "title" ? OVERSIZE.TITLE_PADDING : OVERSIZE.SUBTITLE_PADDING);
+    const size = readFontSize(block.font);
+    if (size !== null && titleTextIsOverLimit(size)) oversized.push(key === "title" ? OVERSIZE.TITLE_TEXT : OVERSIZE.SUBTITLE_TEXT);
+    const visibility = readTextVisibility(block.font, block.color, NO_SIZE_LIMIT);
     if (visibility === TEXT.REFUSED) return { text: undefined, refused: true };
-    const shown = visibility === TEXT.SHOWN && typeof block.display !== "function";
-    return { text: shown ? block.text : undefined, refused: false };
+    // Text from a function is called by Chart.js; the config holds only its source code, which the words would quote (seat 58's decision,
+    // register 406, CD-120a A4). Refused.
+    if (typeof block.text === "function") return { text: undefined, refused: true };
+    // A position Chart.js does not lay out ("nowhere", "", null, "TOP", "center", a function) draws no title (measured, CD-120d F7): not shown.
+    const placed = block.position === undefined || TITLE_POSITIONS.includes(block.position);
+    const shown = visibility === TEXT.SHOWN && typeof block.display !== "function" && placed;
+    // A negative side lays the title out off the canvas (CD-122a B8; seat 59's decision, register 410). Register 495 (ruling 495-1): it used to
+    // refuse the chart; the title now stays in the words and `unseen` says the picture may not show it. A title that is not drawn anyway is not unseen.
+    // CD-166 (ruling 498-1): only where the padding on the side that moves the text is negative by at least the text's own size. A title moved by
+    // one pixel is still plain to read (CD-165 T4 looked at -1, -3 and -10 on the other side), so it is not said to be hidden.
+    const unseen = shown && paddingMovesTextOff(block.padding, block.position, size);
+    const reading = unseen ? { text: block.text, refused: false, unseen } : { text: shown ? block.text : undefined, refused: false };
+    return oversized.length > 0 ? { ...reading, oversized } : reading;
   }
+
+  // Where Chart.js 4.5.1 lays out a chart title or subtitle. Any other `position` draws none (CD-120d F7: "nowhere", "", null, 0, "center",
+  // "chartArea" and "TOP" each drew the chart with no title, pixel for pixel).
+  const TITLE_POSITIONS = Object.freeze(["top", "bottom", "left", "right"]);
 
   /**
    * An axis title, as Chart.js 4.5.1 draws it. It is drawn only when the title's own `display` is truthy (its default is false) and the axis
    * itself is shown (`display` not set, or truthy). `text` is undefined when it is not drawn, is below a floor, or either `display` comes from
    * a function. `refused` is true when the title may be drawn and its text size is over the limit, or its size or colour cannot be read.
+   * `unseen` is present (true) only for a title drawn with a negative padding side that can be read (register 495), as for readTitleBlock.
    * @param {Object|undefined} scale - One entry of `options.scales`
-   * @returns {{text: *, refused: boolean}}
+   * @returns {{text: *, refused: boolean, unseen?: boolean}}
    */
-  function readAxisTitle(scale) {
+  function readAxisTitle(scale, id) {
     const absent = { text: undefined, refused: false };
     if (!isOptionObject(scale) || !isOptionObject(scale.title)) return absent;
     const title = scale.title;
     const axisShown = scale.display === undefined || !!scale.display;
     if (!title.display || !axisShown) return absent;
-    const visibility = readTextVisibility(title.font, title.color);
+    // Register 495: a text size over its limit no longer refuses; it is listed in `oversized`. A size or a colour that cannot be read still refuses.
+    const oversized = [];
+    const size = readFontSize(title.font);
+    if (size !== null && textIsOverLimit(size)) oversized.push(OVERSIZE.AXIS_TITLE_TEXT);
+    const visibility = readTextVisibility(title.font, title.color, NO_SIZE_LIMIT);
     if (visibility === TEXT.REFUSED) return { text: undefined, refused: true };
+    // Text from a function: the config holds only its source code (seat 58's decision, register 406, CD-120a A4). Refused.
+    if (typeof title.text === "function") return { text: undefined, refused: true };
     const fromFunction = typeof title.display === "function" || typeof scale.display === "function";
-    return { text: visibility === TEXT.SHOWN && !fromFunction ? title.text : undefined, refused: false };
+    const shown = visibility === TEXT.SHOWN && !fromFunction;
+    // A negative side lays the axis title out off the canvas (CD-122a B8; seat 59's decision, register 410). Register 495 (ruling 495-1): it used
+    // to refuse the chart; the title now stays in the words and `unseen` says the picture may not show it. A padding that cannot be read says nothing.
+    // CD-166 (ruling 498-1): as for readTitleBlock, only a padding on the side that moves the text, negative by at least its size.
+    const position = TITLE_SIDES.includes(scale.position) ? scale.position : id === "x" ? "bottom" : id === "y" ? "left" : undefined;
+    // CD-166-2 (ruling 499-2): an axis title is under half seen from half its font size of negative padding (measured by picture: a chart
+    // title keeps the whole size).
+    const unseen = shown && position !== undefined && paddingMovesTextOff(title.padding, position, size === null ? null : size * AXIS_TITLE_PADDING_SHARE);
+    const reading = unseen ? { text: title.text, refused: false, unseen } : { text: shown ? title.text : undefined, refused: false };
+    return oversized.length > 0 ? { ...reading, oversized } : reading;
   }
+
+  /** What a reading's `oversized` list can hold: a part of the chart given more room than its limit allows (the front door names each in a warning). */
+  const OVERSIZE = Object.freeze({
+    TITLE_TEXT: "title-text",
+    TITLE_PADDING: "title-padding",
+    SUBTITLE_TEXT: "subtitle-text",
+    SUBTITLE_PADDING: "subtitle-padding",
+    LEGEND_TEXT: "legend-text",
+    LEGEND_BOX: "legend-box",
+    LEGEND_PADDING: "legend-padding",
+    LAYOUT_PADDING: "layout-padding",
+    TICK_TEXT: "tick-text",
+    TICK_COUNT: "tick-count",
+    GRID_LINES: "grid-lines",
+    AXIS_TITLE_TEXT: "axis-title-text",
+  });
+  /** A size limit that nothing is over: the readers ask readTextVisibility whether a text can be seen, and tell a size over its limit apart (register 495). */
+  const NO_SIZE_LIMIT = () => false;
 
   // Where Chart.js 4.5.1 draws a legend. Any other `position` (a word it does not know, "", null, 0) draws no legend text (measured).
   const LEGEND_POSITIONS = Object.freeze(["top", "bottom", "left", "right", "chartArea"]);
@@ -752,14 +1178,15 @@
   /**
    * The legend, as Chart.js 4.5.1 draws it. `drawsName` is true only for a legend measured to draw each entry's name where a reader can see
    * it, and false for every other form, because saying less is never false. `refused` is true when the legend may be drawn and an entry's
-   * text size, box width or padding is over a limit, or its size or colour cannot be read.
+   * text size, box width or padding, or its colour, cannot be read. `oversized` is present only when the legend may be drawn and a text size, box
+   * width or padding is over its limit (register 495): the keys of OVERSIZE it names, which the front door tells as warnings.
    *
    * Measured as drawing no legend, or no name: `legend` false or null and `plugins` false (the legend plugin does not run); `display` 0, null,
    * "", NaN or a function; a `position` Chart.js does not know; a `labels.filter` or `labels.generateLabels`; a `maxHeight` or `maxWidth` that
    * is set (a small one cuts the names off, and how small depends on the canvas); text below 6 pixels; and a text colour below the opacity
    * floor. The text colour is `labels.color`, then `options.color`, then Chart.js's grey.
    * @param {Object} config - A Chart.js config
-   * @returns {{drawsName: boolean, refused: boolean}}
+   * @returns {{drawsName: boolean, refused: boolean, oversized?: string[]}}
    */
   function readLegend(config) {
     const NOT_DRAWN = { drawsName: false, refused: false };
@@ -778,17 +1205,25 @@
 
     const boxWidth = labels.boxWidth === undefined ? DEFAULT_LEGEND_BOX_WIDTH : labels.boxWidth;
     const padding = labels.padding === undefined ? DEFAULT_LEGEND_LABEL_PADDING : labels.padding;
-    if (!isPlainNumber(boxWidth) || legendBoxIsOverLimit(boxWidth)) return REFUSED;
-    if (!isPlainNumber(padding) || legendLabelPaddingIsOverLimit(padding)) return REFUSED;
+    // Register 495: a size over a limit no longer refuses; it is listed in `oversized` and the front door tells it as a warning. A size that cannot be
+    // read still refuses.
+    const oversized = [];
+    if (!isPlainNumber(boxWidth)) return REFUSED;
+    if (legendBoxIsOverLimit(boxWidth)) oversized.push(OVERSIZE.LEGEND_BOX);
+    if (!isPlainNumber(padding)) return REFUSED;
+    if (legendLabelPaddingIsOverLimit(padding)) oversized.push(OVERSIZE.LEGEND_PADDING);
     const colour = labels.color !== undefined ? labels.color : options.color;
-    const visibility = readTextVisibility(labels.font, colour);
+    const textSize = readFontSize(labels.font);
+    if (textSize !== null && textIsOverLimit(textSize)) oversized.push(OVERSIZE.LEGEND_TEXT);
+    const visibility = readTextVisibility(labels.font, colour, NO_SIZE_LIMIT);
     if (visibility === TEXT.REFUSED) return REFUSED;
+    const told = (reading) => (oversized.length > 0 ? { ...reading, oversized } : reading);
 
-    if (typeof display === "function") return NOT_DRAWN;
-    if (legend.position !== undefined && !LEGEND_POSITIONS.includes(legend.position)) return NOT_DRAWN;
-    if (legend.maxHeight || legend.maxWidth) return NOT_DRAWN;
-    if (labels.filter !== undefined || labels.generateLabels !== undefined) return NOT_DRAWN;
-    return { drawsName: visibility === TEXT.SHOWN, refused: false };
+    if (typeof display === "function") return told(NOT_DRAWN);
+    if (legend.position !== undefined && !LEGEND_POSITIONS.includes(legend.position)) return told(NOT_DRAWN);
+    if (legend.maxHeight || legend.maxWidth) return told(NOT_DRAWN);
+    if (labels.filter !== undefined || labels.generateLabels !== undefined) return told(NOT_DRAWN);
+    return told({ drawsName: visibility === TEXT.SHOWN, refused: false });
   }
 
   logDebug("Chart.js config reader initialised");
@@ -814,7 +1249,9 @@
     textIsBelowFloor,
     pointIsBelowFloor,
     lineIsBelowFloor,
+    dashLengthIsBelowFloor,
     opacityIsBelowFloor,
+    markIsBelowFloor,
     pixelRatioIsBelowFloor,
     paddingIsOverLimit,
     textIsOverLimit,
@@ -823,12 +1260,34 @@
     legendLabelPaddingIsOverLimit,
     pointIsOverLimit,
     lineIsOverLimit,
+    lineCoversPlot,
     gridLineIsOverLimit,
     animationIsOverLimit,
     tickCountIsOverLimit,
+    SMALL_POINT,
+    smallPointIsFaint,
+    TITLE_POSITIONS,
     NAMED_COLOURS,
     readColourAlpha,
     sameColourText,
+    readColourRGBA,
+    sameDrawnColour,
+    coloursClose,
+    groupsInOneColour,
+    drawnColoursOf,
+    colourOver,
+    borderStandsOut,
+    DASH_SHARE,
+    readDashPattern,
+    dashShare,
+    dashIsSeen,
+    dashCountsAsSolid,
+    spokenName,
+    namesHeardAlike,
+    MAX_CLIP_PIXELS,
+    readLeastPadding,
+    readPaddingSide,
+    paddingMovesTextOff,
     TEXT,
     isOptionObject,
     readFontSize,
@@ -837,6 +1296,7 @@
     readTitleBlock,
     readAxisTitle,
     readLegend,
+    OVERSIZE,
     setLogLevel: function (level) {
       if (typeof level === "number" && level >= 0 && level <= 3) {
         currentLogLevel = level;

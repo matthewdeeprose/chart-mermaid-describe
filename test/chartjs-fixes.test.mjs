@@ -95,7 +95,8 @@ test("the dataset's circumference beats the chart's, in both directions", () => 
 test("a pie config drawn as a whole circle is still described", () => {
   assert.equal(lib.chartjs.describe(gaugeConfig({}, { circumference: 360 })).supported, true);
   assert.equal(lib.chartjs.describe(gaugeConfig({}, {})).supported, true);
-  assert.equal(lib.chartjs.describe(gaugeConfig({}, { circumference: null })).supported, true);
+  // `null` is not "not set": Chart.js stops at it and draws no arc (CD-113d D8, owner ruling 393), so it is refused.
+  assert.deepEqual(lib.chartjs.describe(gaugeConfig({}, { circumference: null })), PARTIAL_CIRCLE);
 });
 
 // ---------------------------------------------------------------------------------------------------
@@ -167,7 +168,9 @@ test("a null row beside points or range rows is a gap, and the config is refused
 
 test("a pie with a cutout is a ring and is refused as a doughnut is", () => {
   const DOUGHNUT = { supported: false, reason: "unsupported-type-doughnut" };
-  assert.deepEqual(lib.chartjs.describe(simplePie({ options: { cutout: "50%" } })), DOUGHNUT);
+  // CD-112d: a cutout given as a percentage below 100 is a ring the words can name, so it is described as a doughnut.
+  // A cutout in pixels is still refused: how big a hole it draws depends on the canvas.
+  assert.match(lib.chartjs.describe(simplePie({ options: { cutout: "50%" } })).short, /^A doughnut chart /);
   assert.deepEqual(lib.chartjs.describe(simplePie({}, [1, 2, 3], { cutout: 80 })), DOUGHNUT);
   assert.deepEqual(lib.chartjs.describe(simplePie({ options: { cutout: 5 } })), DOUGHNUT);
   // A cutout of zero, in any spelling, or none, is a whole pie; the dataset's own beats the chart's.
@@ -771,13 +774,21 @@ test("a pie names its segments from data.labels alone, and a type refused for it
   const pie = (extra, withLabels = true) => ({ type: "pie", data: { ...(withLabels ? { labels: ["A", "B", "C"] } : {}), ...extra.data, datasets: [{ label: "S", data: [10, 20, 30] }] }, options: extra.options });
   const plain = r18Describe(pie({}));
   assert.equal(plain.supported, true);
-  assert.deepEqual(r18Describe(pie({ options: { scales: { x: { labels: ["P", "Q", "R"] } } } })), plain, "pie, scale labels");
+  // CD-121: any scale set on a pie or doughnut is refused (owner ruling 5, register 407).
+  assert.deepEqual(r18Describe(pie({ options: { scales: { x: { labels: ["P", "Q", "R"] } } } })), { supported: false, reason: "invalid-config" }, "pie, scale labels");
   assert.deepEqual(r18Describe(pie({ data: { xLabels: ["P", "Q", "R"] } })), plain, "pie, xLabels");
   assert.deepEqual(r18Describe(pie({ data: { xLabels: ["P", "Q", "R"] } }, false)), { supported: false, reason: "missing-labels" }, "pie with xLabels and no data.labels");
-  assert.deepEqual(r18Describe(pie({ options: { scales: { x: { labels: ["P", "Q", "R"] } } } }, false)), { supported: false, reason: "missing-labels" }, "pie with scale labels and no data.labels");
-  for (const [type, reason] of [["scatter", "unsupported-type-scatter"], ["radar", "unsupported-type-radar"], ["doughnut", "unsupported-type-doughnut"]]) {
-    assert.deepEqual(r18Describe(r18Chart(type, { labels: R18_AE, scales: { x: { labels: "not a list" } } })), { supported: false, reason }, type + " keeps its type reason");
+  // CD-121: the scale is refused first (owner ruling 5, register 407).
+  assert.deepEqual(r18Describe(pie({ options: { scales: { x: { labels: ["P", "Q", "R"] } } } }, false)).supported, false, "pie with scale labels and no data.labels");
+  // A radar is described since CD-112r; its scales.x entry is a second scale beside r, which it refuses as invalid-config.
+  // CD-118: the radar and scatter drafts' doughnut row and the scatter row (each written when that type was refused) are left out. The
+  // doughnut draft's own row follows; a scatter is judged by its own rules, and that row was not measured here.
+  for (const [type, reason] of [["radar", "invalid-config"]]) {
+    assert.deepEqual(r18Describe(r18Chart(type, { labels: R18_AE, scales: { x: { labels: "not a list" } } })), { supported: false, reason }, type + " is refused as " + reason);
   }
+  // CD-112d: a doughnut is described now. CD-121: with a scale set it is refused, as a pie is (owner ruling 5, register 407).
+  assert.deepEqual(r18Describe(r18Chart("doughnut", { labels: R18_AE, scales: { x: { labels: "not a list" } } })), { supported: false, reason: "invalid-config" }, "doughnut with a scale");
+  assert.equal(r18Describe(r18Chart("doughnut", { labels: R18_AE })).supported, true, "doughnut names its segments from data.labels");
 });
 
 test("a scale list is read as a list of names, as data.labels is: by index, with the same refusals", () => {
@@ -1009,15 +1020,16 @@ test("an options.scale that carries no list, or one Chart.js does not read, chan
   }
 });
 
-test("options.scale on a pie names no category and does not move it, and a radar is refused as it was", () => {
+test("options.scale on a pie names no category and does not move it, and a radar with options.scale is refused", () => {
   const pie = (options) => ({ type: "pie", data: { labels: ["A", "B", "C"], datasets: [{ label: "S", data: [10, 20, 30] }] }, options });
   const plain = r19Describe(pie({}));
   assert.equal(plain.supported, true);
   assert.deepEqual(r19Describe(pie({ scale: { labels: ["P", "Q", "R"] } })), plain, "pie, options.scale.labels");
   assert.deepEqual(r19Describe(pie({ scale: { pointLabels: { display: true } } })), plain, "pie, options.scale.pointLabels");
   const radar = (options) => ({ type: "radar", data: { labels: ["A", "B", "C"], datasets: [{ label: "S", data: [10, 20, 30] }] }, options });
-  const refused = r19Describe(radar({}));
-  assert.equal(refused.supported, false, "a radar is not described by this adapter");
+  // A radar is described since CD-112r. Chart.js reads options.scale where scales.r leaves a key unset, so a radar that sets it is refused.
+  assert.equal(r19Describe(radar({})).supported, true, "a radar is described by this adapter");
+  const refused = { supported: false, reason: "invalid-config" };
   assert.deepEqual(r19Describe(radar({ scale: { pointLabels: { display: true }, ticks: { display: false } } })), refused, "radar, options.scale with pointLabels and ticks");
   assert.deepEqual(r19Describe(radar({ scale: { labels: ["P", "Q", "R"] } })), refused, "radar, options.scale.labels");
 });

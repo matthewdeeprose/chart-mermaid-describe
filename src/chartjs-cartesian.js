@@ -181,9 +181,10 @@
    * @param {Object} model - from toModel(config)
    * @param {Object} config - the same Chart.js config
    * @param {Object} REASONS - the front door's frozen reasons
+   * @param {Object[]} [notes] - receives one note for each thing the picture shows less of than the words say (the front door turns them into warnings)
    * @returns {string|null} The refusal reason, or null when the family has no objection
    */
-  function classify(model, config, REASONS) {
+  function classify(model, config, REASONS, notes = []) {
     const { readScales, indexAxesOf, XYCHART_KINDS } = readCore();
 
     // A series with no values has no highest, lowest or average to state.
@@ -231,10 +232,435 @@
     if (model.valueAxis !== null && (model.valueAxis.min !== null || model.valueAxis.max !== null)) {
       if (rewritesTickLabels(scales[model.orientation === ORIENTATION_HORIZONTAL ? "x" : "y"])) return REASONS.INVALID_CONFIG;
     }
-    // A series Chart.js draws with nothing a reader could see, or draws another series on top of, is described as if it were in the picture.
-    if (config.data.datasets.some((dataset, index) => !seriesIsDrawn(config, index, model.series[index]))) return REASONS.INVALID_CONFIG;
-    if (hasCoveredBars(config)) return REASONS.INVALID_CONFIG;
+    // The words name every category, so a tick-label function on the category axis can draw other names (owner ruling 4, register 407; CD-120a A12).
+    if (categoryTicksAreRewritten(scales, model.orientation === ORIENTATION_HORIZONTAL ? "y" : "x")) return REASONS.INVALID_CONFIG;
+    // A series Chart.js draws with nothing a reader could see, or draws another series on top of, is still described from its data, with a
+    // note for the warning that tells the reader the picture shows less (register 492, ruling 450: the data is always described). What cannot
+    // be read from the config (a colour from a function, a size over the limit) is described with no note, because nothing is known about the picture.
+    const states = config.data.datasets.map((dataset, index) => seriesDrawnState(config, index, model.series[index]));
+    states.forEach((state, index) => {
+      if (state === SERIES_STATE.NOT_DRAWN) notes.push({ kind: "series-not-seen", series: index });
+      else if (state === SERIES_STATE.PARTLY) notes.push({ kind: "marks-not-seen", series: index, mark: model.series[index].kind === "bar" ? "bar" : "point" });
+    });
+    notes.push(...barsBehindOthers(config, model));
+    // What a config shows of the drawn call's findings (owner ruling 1, register 409). Two stay refusals, because the words would be wrong: a bar
+    // painted away from its value or cut by its clip (CD-120a A8, A9), and a value past a set end (A11). Two are only what the picture shows
+    // (register 494, ruling 494-2) and are described with a note: bars that overlap (A10, CD-122a B5), and a series under another's fill or
+    // under full-width bars (CD-122a B2, B3; owner ruling 2, register 411).
+    try {
+      if (barsAreMovedOrCut(config)) return REASONS.INVALID_CONFIG;
+      if (valuesPastSetEnds(model)) return REASONS.INVALID_CONFIG;
+    } catch (problem) {
+      if (problem === CANNOT_READ) return REASONS.INVALID_CONFIG;
+      throw problem;
+    }
+    notes.push(...barsOverlapNotes(config, model));
+    notes.push(...seriesUnderOthers(config, model));
+    dropPartsOfHidden(notes);
+    // Series the config draws in exactly one colour (register 494, step 2), told last. A series the picture is not known to show, or shows none of, is
+    // told as that and not by its colour.
+    const notShown = new Set(states.map((state, index) => (state === SERIES_STATE.DRAWN || state === SERIES_STATE.PARTLY ? -1 : index)));
+    for (const note of notes) if (note.kind === "series-not-seen" || note.kind === "series-same-place") notShown.add(note.series);
+    notes.push(...seriesInOneColour(config, model, notShown));
     return null;
+  }
+
+  // How far a bar may be painted from its value, in pixels (the drawn call's BAR_END_PIXELS): Chart.js's own inflateAmount "auto" is a third.
+  const BAR_END_PIXELS = 1;
+
+  /** The bar datasets' indexes. */
+  function barIndexes(config) {
+    const { KIND_BY_TYPE } = readCore();
+    return config.data.datasets.map((_, index) => index).filter((index) => KIND_BY_TYPE[config.data.datasets[index].type || config.type] === "bar");
+  }
+
+  /**
+   * Is a bar painted away from its value, or cut away by its own clip (owner ruling 1, register 409)? A `minBarLength` over a pixel paints a
+   * small value as a longer bar (CD-120a A9: 100 px for a 0); an `inflateAmount` over a pixel either way paints every bar past its value
+   * (A9: 60); a negative clip cuts into the plot (A8: -284 and a left edge of -400 cut the bars away). Each is read from the place Chart.js
+   * takes it; a function cannot be read.
+   * @throws {Object} CANNOT_READ for a value from a function
+   */
+  function barsAreMovedOrCut(config) {
+    const { isPlainNumber, readOption, isOptionObject } = readCore();
+    return barIndexes(config).some((index) => {
+      // A dataset option, not one of the bar element's (Chart.defaults.elements.bar has no minBarLength).
+      const least = optionOf(config, index, "minBarLength", undefined, index, undefined);
+      if (least !== undefined && least !== null && (!isPlainNumber(least) || least > BAR_END_PIXELS)) return true;
+      const inflate = optionOf(config, index, "inflateAmount", "bar", index, undefined);
+      if (isPlainNumber(inflate) && Math.abs(inflate) > BAR_END_PIXELS) return true;
+      const clip = readOption(config, index, "clip").value;
+      if (typeof clip === "function") throw CANNOT_READ;
+      if (isPlainNumber(clip)) return clip < 0;
+      return isOptionObject(clip) && ["left", "top", "right", "bottom"].some((side) => isPlainNumber(clip[side]) && clip[side] < 0);
+    });
+  }
+
+  /**
+   * Do grouped bars reach into the next category (CD-120a A10: `barPercentage: 20` drew one block, so no day could be told from the next)?
+   * Read in shares of a category from barPlace: a bar wider than its category's half each side. Two bars of one category that overlap are
+   * not refused here: what shows of the one behind is seriesUnderAnother's to judge (CD-122a B5, ruling 2, register 411; at `barPercentage:
+   * 3` the blue still shows). A thickness in pixels depends on the canvas and is left to the drawn call.
+   * @throws {Object} CANNOT_READ for a value from a function
+   */
+  function barsOverlap(config, model) {
+    if (model.domainAxis.labels.length < 2) return false;
+    const bars = barIndexes(config);
+    const grouped = bars.filter((index) => optionOf(config, index, "grouped", undefined, index, true));
+    const places = grouped.map((index) => barPlace(config, index, grouped)).filter((place) => place !== null && !place.inPixels);
+    return places.some((place) => Math.abs(place.centre) + place.width / 2 > HALF_CATEGORY + EPSILON);
+  }
+
+  /**
+   * barsOverlap as a note (register 494, ruling 494-2): the chart is described, and the drawn call's own sentence tells the reader that the bars of
+   * neighbouring categories are drawn over each other. It names the first two categories, as every neighbouring pair is drawn so. A value from a
+   * function (a thickness the config cannot answer for) is described with no note, because nothing is known about the picture.
+   * @returns {Object[]} One `bars-overlap` note, or none
+   */
+  function barsOverlapNotes(config, model) {
+    try {
+      return barsOverlap(config, model) ? [{ kind: "bars-overlap", item: 0, other: 1 }] : [];
+    } catch (problem) {
+      if (problem === CANNOT_READ) return [];
+      throw problem;
+    }
+  }
+  const HALF_CATEGORY = 0.5;
+  const EPSILON = 1e-9;
+
+  /** Is a value past an end the author set (CD-120a A11: `max: 4` under a value of 5 cuts its bar off; a point past an end is not drawn)? */
+  function valuesPastSetEnds(model) {
+    const axis = model.valueAxis;
+    if (!axis || (axis.min === null && axis.max === null)) return false;
+    return model.series.some((series) => series.values.some((v) => (axis.min !== null && v < axis.min) || (axis.max !== null && v > axis.max)));
+  }
+
+  // The fill targets Chart.js 4.5.1's filler reads (its own list), and the fill a dataset of each type has where none is set.
+  const FILL_TARGETS = Object.freeze(["origin", "start", "end", "stack", "shape"]);
+
+  /**
+   * The fill Chart.js's filler decodes from a dataset's options, as it decodes it (read from chart.umd.js 4.5.1): `false`; a level ("origin",
+   * "start", "end", or `{ value }`); another dataset's index; or "stack" or "shape". With no `fill` set and no target in a `fill` object, a
+   * dataset with any background colour is filled to "origin". Null when it cannot be read.
+   * @param {*} fill - The `fill` option, as read
+   * @param {*} background - The line's background colour, as read
+   * @param {number} datasetIndex - The dataset's index
+   * @param {number} count - How many datasets there are
+   * @returns {*} The decoded fill, or null
+   */
+  function decodeFill(fill, background, datasetIndex, count) {
+    const { isOptionObject } = readCore();
+    let target = isOptionObject(fill) && fill.target !== undefined ? fill.target : fill;
+    if (isOptionObject(target) && !("value" in target)) target = undefined;
+    if (target === undefined) target = !!background;
+    if (target === false || target === null) return false;
+    if (target === true) return "origin";
+    if (isOptionObject(target)) return Number.isFinite(Number(target.value)) ? { value: Number(target.value) } : false;
+    const number = Number.parseFloat(target);
+    if (Number.isInteger(number)) {
+      const text = String(target);
+      const at = text[0] === "-" || text[0] === "+" ? datasetIndex + number : number;
+      return at === datasetIndex || at < 0 || at >= count ? false : at;
+    }
+    return FILL_TARGETS.includes(target) ? target : null;
+  }
+
+  /**
+   * Is a series drawn wholly under what is drawn after it, at COVER_OPACITY or more, as far as a config shows it (owner ruling 2, register 411;
+   * CD-122a B2, B3)? Read in the config's own units, so no canvas is needed: each category is one step along, and each value where it is.
+   * The covers read are another line's fill (to a level, or to another dataset, in its `above` or `below` colour as Chart.js's filler paints
+   * it) and bars that leave no gap between categories. Several covers over one place add up (owner ruling 6, register 413). A series is
+   * sampled at each value and along each stretch between neighbours (lines), or at the corners and middle of each bar, inside the plot. Marks
+   * whose size is in pixels (points, line widths) depend on the canvas and are left to the drawn call.
+   * It no longer refuses (register 494, ruling 494-2): each series found wholly under another is given a note, and a series the config cannot
+   * answer for (a value from a function, a colour that cannot be read) is described with no note, because nothing is known about the picture.
+   * @returns {Object[]} One note for each series found under another, in draw order: `series-same-place` or `bars-behind` where a bar series sits
+   *   behind a bar series that alone covers it, and `series-not-seen` for anything else (a line or area under a fill, a bar under a fill)
+   */
+  function seriesUnderOthers(config, model) {
+    try {
+      return seriesUnderOthersRead(config, model);
+    } catch (problem) {
+      if (problem === CANNOT_READ) return [];
+      throw problem;
+    }
+  }
+
+  // Curved and stepped lines do not run straight between values, so samples read along a straight stretch would not be where the picture puts
+  // them. The radar asks the same (chartjs-radial.js).
+  function isCurvedLine(config, index) {
+    const read = (name) => optionOf(config, index, name, "line", index, undefined);
+    const mode = read("cubicInterpolationMode");
+    return !!read("stepped") || Number(read("tension")) > 0 || (mode !== undefined && mode !== null && mode !== "default");
+  }
+
+  // How far, in pixels, a line series paints beyond its value: its point's radius at a value, half its line's width anywhere.
+  function linePixelReach(config, index, atValue) {
+    const width = optionOf(config, index, "borderWidth", "line", index, DEFAULTS.line.borderWidth);
+    const half = optionOf(config, index, "showLine", undefined, index, true) && readCore().isPlainNumber(width) && width > 0 ? width / 2 : 0;
+    if (!atValue) return half;
+    const radius = optionOf(config, index, "radius", "point", index, DEFAULTS.point.radius);
+    const style = optionOf(config, index, "pointStyle", "point", index, undefined);
+    return Math.max(half, style !== false && readCore().isPlainNumber(radius) && radius > 0 ? radius : 0);
+  }
+
+  // How many of a value axis's units one pixel is, where the axis holding `values` is `pixels` long, by the ends the scale's settings give.
+  function unitsForPixel(values, scale, pixels) {
+    const all = scale.beginAtZero ? [...values, 0] : [...values];
+    const set = (name) => (typeof scale[name] === "number" && Number.isFinite(scale[name]) ? scale[name] : null);
+    for (const name of ["suggestedMin", "suggestedMax"]) if (set(name) !== null) all.push(set(name));
+    const low = set("min") ?? Math.min(...all);
+    const high = set("max") ?? Math.max(...all);
+    return (high - low || Math.abs(high) || 1) / pixels;
+  }
+
+  function seriesUnderOthersRead(config, model) {
+    const { isOptionObject, readScales, readColourAlpha } = readCore();
+    const datasets = config.data.datasets;
+    const count = datasets.length;
+    if (count < 2) return [];
+    const options = config.options || {};
+    const plugins = isOptionObject(options.plugins) ? options.plugins : {};
+    const filler = isOptionObject(plugins.filler) ? plugins.filler : {};
+    const fillsPerDataset = filler.drawTime === undefined || filler.drawTime === FILL_PER_DATASET;
+    const horizontal = model.orientation === "horizontal";
+    const valueScale = readScales(options)[horizontal ? "x" : "y"] || {};
+    const reversed = !!valueScale.reverse;
+    const domainScale = readScales(options)[horizontal ? "y" : "x"] || {};
+    const bars = barIndexes(config);
+    const grouped = bars.filter((index) => optionOf(config, index, "grouped", undefined, index, true));
+    // The category axis has half a category of room at each end when a bar dataset is drawn (Chart.js's bar override), unless the author says.
+    const offset = domainScale.offset !== undefined ? !!domainScale.offset : bars.length > 0;
+    const length = model.domainAxis.labels.length;
+    const plot = offset ? [-HALF_CATEGORY, length - 1 + HALF_CATEGORY] : [0, length - 1];
+    const alpha = (colour) => {
+      const value = readColourAlpha(colour);
+      if (value === null) throw CANNOT_READ;
+      return value;
+    };
+    // Chart.js draws the first of its sorted list last, on top: sorted by `order`, then by index.
+    const drawOrder = datasets.map((_, index) => index).sort((a, b) => (Number(datasets[a].order) || 0) - (Number(datasets[b].order) || 0) || a - b);
+    const at = (values, x) => {
+      const i = Math.max(0, Math.min(values.length - 2, Math.floor(x)));
+      if (values.length === 1) return values[0];
+      return values[i] + (values[i + 1] - values[i]) * (x - i);
+    };
+
+    const isCurved = (index) => !bars.includes(index) && isCurvedLine(config, index);
+    const pixelReach = (index, atValue) => (bars.includes(index) ? 0 : linePixelReach(config, index, atValue));
+
+    // A pixel reach in the value axis's units. A config names no canvas, so the axis is taken to be NOMINAL_PLOT_PIXELS high: a small plot,
+    // which makes the reach large and errs towards saying nothing. Null where the axis is not a linear one.
+    const unitsPerPixel =
+      valueScale.type !== undefined && valueScale.type !== "linear"
+        ? null
+        : unitsForPixel([...model.series.flatMap((series) => series.values), ...(bars.length > 0 ? [0] : [])], valueScale, NOMINAL_PLOT_PIXELS);
+    const reachInUnits = (index, atValue) => {
+      const pixels = pixelReach(index, atValue);
+      if (pixels === 0) return 0;
+      if (unitsPerPixel === null) throw CANNOT_READ;
+      return pixels * unitsPerPixel;
+    };
+
+    // What each dataset paints over the ones drawn before it: [{ x: [from, to], contains(x, v) → alpha or 0 }].
+    const coversOf = (index) => {
+      const series = model.series[index];
+      const covers = [];
+      if (bars.includes(index)) {
+        const place = barPlace(config, index, grouped);
+        if (place === null || place.inPixels) return covers;
+        series.values.forEach((v, i) => {
+          const fillAlpha = alpha(optionOf(config, index, "backgroundColor", "bar", i, DEFAULTS.bar.backgroundColor));
+          const [from, to] = [i + place.centre - place.width / 2, i + place.centre + place.width / 2];
+          covers.push({ contains: (x, value) => (x >= from - EPSILON && x <= to + EPSILON && value >= Math.min(0, v) - EPSILON && value <= Math.max(0, v) + EPSILON ? fillAlpha : 0) });
+        });
+        return covers;
+      }
+      // A curved or stepped front area is not the shape read here.
+      if (!fillsPerDataset || series.values.length < 2 || isCurved(index)) return covers;
+      const fillOption = optionOf(config, index, "fill", "line", index, false);
+      const background = optionOf(config, index, "backgroundColor", "line", index, DEFAULT_COLOUR);
+      let fill = decodeFill(fillOption, background, index, count);
+      if (fill === null) throw CANNOT_READ;
+      // "stack" fills down to the line datasets before it, else to the scale's bottom: with none before it, it is a fill to "start".
+      if (fill === "stack") fill = datasets.slice(0, index).some((_, i) => !bars.includes(i)) ? false : "start";
+      if (fill === false || fill === "stack" || fill === "shape") return covers;
+      let target;
+      if (typeof fill === "number") {
+        const other = model.series[fill];
+        if (!other || other.values.length !== series.values.length) return covers;
+        target = (x) => at(other.values, x);
+      } else if (fill === "origin") target = () => 0;
+      else if (fill === "start" || fill === "end") {
+        if (horizontal) return covers;
+        const low = (fill === "start") !== reversed;
+        target = () => (low ? -Infinity : Infinity);
+      } else target = () => fill.value;
+      const above = alpha(isOptionObject(fillOption) && fillOption.above !== undefined ? fillOption.above : background);
+      const below = alpha(isOptionObject(fillOption) && fillOption.below !== undefined ? fillOption.below : background);
+      covers.push({
+        contains: (x, value) => {
+          if (x < -EPSILON || x > series.values.length - 1 + EPSILON) return 0;
+          const [line, level] = [at(series.values, x), target(x)];
+          // The front's own line and points paint past its value on the line's side of the area.
+          const past = reachInUnits(index, Number.isInteger(x));
+          const [from, to] = [Math.min(line, level), Math.max(line, level)];
+          if (value < from - (line <= level ? past : 0) - EPSILON || value > to + (line >= level ? past : 0) + EPSILON) return 0;
+          return line > level !== reversed ? above : below;
+        },
+      });
+      return covers;
+    };
+
+    // Where each dataset's marks are, as samples: each value and points along each stretch (a line), or each bar's corners and middle.
+    const samplesOf = (index) => {
+      const values = model.series[index].values;
+      const out = [];
+      if (bars.includes(index)) {
+        const place = barPlace(config, index, grouped);
+        if (place === null || place.inPixels) return null;
+        values.forEach((v, i) => {
+          // Across the part of the bar inside the plot, edges included, so a sliver the plot shows is sampled.
+          const from = Math.max(i + place.centre - place.width / 2, plot[0]);
+          const to = Math.min(i + place.centre + place.width / 2, plot[1]);
+          if (!(to >= from)) return;
+          for (let s = 0; s <= LINE_SAMPLES; s += 1) {
+            const x = from + ((to - from) * s) / LINE_SAMPLES;
+            for (const value of [0, v / 2, v]) out.push({ x, value });
+          }
+        });
+      } else {
+        values.forEach((v, i) => {
+          out.push({ x: i, value: v });
+          if (i + 1 < values.length) for (let s = 1; s < LINE_SAMPLES; s += 1) out.push({ x: i + s / LINE_SAMPLES, value: v + ((values[i + 1] - v) * s) / LINE_SAMPLES });
+        });
+      }
+      // Only what lies inside the plot can be seen (owner ruling 2, register 411: clipped to the plot).
+      return out.filter((sample) => sample.x >= plot[0] - EPSILON && sample.x <= plot[1] + EPSILON);
+    };
+
+    // Each sample must be covered at its value and, where the back series paints past it, above and below as well.
+    const isCovered = (samples, covers, behind) =>
+      samples.every(({ x, value }) => {
+        const reach = behind === undefined ? 0 : reachInUnits(behind, Number.isInteger(x));
+        const heights = reach === 0 ? [value] : [value - reach, value, value + reach];
+        return heights.every((height) => 1 - covers.reduce((through, cover) => through * (1 - cover.contains(x, height)), 1) >= COVER_OPACITY - EPSILON);
+      });
+    const notes = [];
+    drawOrder.forEach((behind, position) => {
+      const tops = drawOrder.slice(0, position);
+      if (tops.length === 0) return;
+      try {
+        if (isCurved(behind)) return;
+        const samples = samplesOf(behind);
+        if (samples === null || samples.length === 0) return;
+        const covers = tops.flatMap(coversOf);
+        if (covers.length === 0 || !isCovered(samples, covers, behind)) return;
+        // A bar series that one bar series drawn after it covers on its own is told as that bar series' (the same place, or behind it); anything
+        // else, covers adding up included, is a series the picture does not show.
+        const front = bars.includes(behind) ? tops.find((top) => bars.includes(top) && isCovered(samples, coversOf(top))) : undefined;
+        const note = front === undefined ? coveredNote(behind) : barNote(config, model, grouped, behind, front);
+        if (note !== null) notes.push(note);
+      } catch (problem) {
+        // A series the config cannot answer for is described with no note; the others are still read.
+        if (problem !== CANNOT_READ) throw problem;
+      }
+    });
+    return notes;
+  }
+
+  /**
+   * What a bar or line series is compared by: a bar's fill and border, or the colours of the parts a line series draws. Null where it is not
+   * compared (a colour or width from a list, an object or a function, or one that cannot be read).
+   */
+  function colourMember(config, index, series) {
+    const { readOption, readColourRGBA, drawnColoursOf, isPlainNumber, lineIsBelowFloor } = readCore();
+    const barColour = (name) => {
+      const option = readOption(config, index, name, { element: "bar" });
+      const value = option.found ? option.value : DEFAULT_COLOUR;
+      return typeof value === "string" ? readColourRGBA(value) : null;
+    };
+    if (series.kind === "bar") {
+      const fill = barColour("backgroundColor");
+      if (fill === null) return null;
+      const colours = { fill };
+      // A border is drawn where its width is not 0. A width given per side, as a list or by a function leaves the series uncompared.
+      const width = readOption(config, index, "borderWidth", { element: "bar" });
+      if (width.found && !isPlainNumber(width.value)) return null;
+      if (width.found && !lineIsBelowFloor(width.value)) {
+        const border = barColour("borderColor");
+        if (border === null) return null;
+        if (border[3] > 0) colours.border = border;
+      }
+      return { index, kind: "bar", colours };
+    }
+    try {
+      const colours = drawnColoursOf(config, index, { lineShows: lineIsVisible(config, index, series.values.length), count: series.values.length });
+      return colours === null ? null : { index, kind: "line", colours };
+    } catch (problem) {
+      if (problem === CANNOT_READ) return null;
+      throw problem;
+    }
+  }
+
+  /**
+   * The bar series, and the line series, drawn in the same colour. One note for each group of two or more, naming every series in it.
+   * @param {Object} config - A Chart.js config
+   * @param {Object} model - from toModel(config)
+   * @param {Set<number>} skip - the series the picture is not known to show, which are not told by their colour
+   * @returns {Object[]} `same-colour` notes, each with the group's series indexes in `members`
+   */
+  function seriesInOneColour(config, model, skip) {
+    const members = model.series.map((series, index) => (skip.has(index) || (series.kind !== "bar" && series.kind !== "line") ? null : colourMember(config, index, series)));
+    return readCore()
+      .groupsInOneColour(members)
+      .map((group) => ({ kind: "same-colour", series: group[0], members: group }));
+  }
+
+  /**
+   * The note for one bar series drawn behind another: `series-same-place` when its bars share the other's centre and width and no value of it
+   * reaches past the other's (so no part of it shows), otherwise `bars-behind`.
+   */
+  function barNote(config, model, grouped, behind, top) {
+    const [front, back] = [barPlace(config, top, grouped), barPlace(config, behind, grouped)];
+    if (front === null || back === null) return { kind: "bars-behind", series: behind, other: top };
+    const same = front.centre === back.centre && front.width === back.width;
+    const hidden = model.series[behind].values.every((value, item) => {
+      const over = model.series[top].values[item];
+      return over !== undefined && Math.sign(value) * Math.sign(over) >= 0 && Math.abs(value) <= Math.abs(over);
+    });
+    if (!(same && hidden)) return { kind: "bars-behind", series: behind, other: top };
+    // CD-166 (ruling 498-1; CD-165 T9): "hides ... behind" only where every front bar is solid (fill opacity 1). Bars behind a see-through front show
+    // through as a mix of the two colours (CD-165 looked at 0.5), so a front that is not solid, or whose colour cannot be read, gets NO warning.
+    return frontBarsAreSolid(config, model, top) ? { kind: "series-same-place", series: behind, other: top } : null;
+  }
+
+  /** Is every bar of a bar series filled at full opacity? False where a fill cannot be read: nothing is known then. */
+  function frontBarsAreSolid(config, model, index) {
+    try {
+      return model.series[index].values.every((_, item) => alphaOf(config, index, "backgroundColor", "bar", item) >= 1 - EPSILON);
+    } catch (problem) {
+      if (problem === CANNOT_READ) return false;
+      throw problem;
+    }
+  }
+
+  // When Chart.js's filler draws a fill by default: just before its own dataset, so it lies over the datasets drawn before that one.
+  const FILL_PER_DATASET = "beforeDatasetDraw";
+  // A fill or mark at or above this opacity hides what lies under it (owner ruling 2, register 407; covers add up: ruling 6, register 413).
+  // CD-166 (ruling 498-1; CD-165 T8(b)): hides only where fully solid. A dark line with its points showed through a fill of 0.8, fainter at 0.9.
+  const COVER_OPACITY = 1;
+  // Samples along each stretch of a line between two values.
+  const LINE_SAMPLES = 8;
+  // The height a value axis is taken to have, in pixels, where a config names no canvas (see seriesUnderOthersRead).
+  const NOMINAL_PLOT_PIXELS = 150;
+
+  /**
+   * The note for a series found wholly under what is drawn over it. `covered` marks it as a finding about what lies on top, which the drawn
+   * call can check against the picture; a series the settings draw nothing of carries no mark.
+   */
+  function coveredNote(series) {
+    return Object.defineProperty({ kind: "series-not-seen", series }, "covered", { value: true });
   }
 
   /**
@@ -246,6 +672,23 @@
   function rewritesTickLabels(scale) {
     const { isOptionObject } = readCore();
     return isOptionObject(scale) && isOptionObject(scale.ticks) && (scale.ticks.callback !== undefined || scale.ticks.format !== undefined);
+  }
+
+  /**
+   * Does a scale on the category axis set a `ticks.callback`? Chart.js gives a scale to an axis by its `axis` key, else by the first letter of its
+   * id, so every scale entry on that axis is asked (owner ruling 4, register 407: refused by describe(config); describeChart compares the drawn
+   * names instead).
+   * @param {Object} scales - `options.scales` as readScales gives it
+   * @param {string} indexAxis - "x" or "y"
+   * @returns {boolean}
+   */
+  function categoryTicksAreRewritten(scales, indexAxis) {
+    const { isOptionObject } = readCore();
+    return Object.entries(scales).some(([id, scale]) => {
+      if (!isOptionObject(scale) || !isOptionObject(scale.ticks) || scale.ticks.callback === undefined) return false;
+      const axis = typeof scale.axis === "string" ? scale.axis : id.charAt(0).toLowerCase();
+      return axis === indexAxis;
+    });
   }
 
   // ---------------------------------------------------------------------
@@ -293,12 +736,20 @@
    * at least a pixel wide in a colour at or above that floor. The border's colour is read only when the fill does not settle it.
    */
   function shapeIsVisible(config, datasetIndex, element, index) {
-    const { opacityIsBelowFloor, isPlainNumber, lineIsBelowFloor } = readCore();
-    if (!opacityIsBelowFloor(alphaOf(config, datasetIndex, "backgroundColor", element, index))) return true;
+    const { markIsBelowFloor, isPlainNumber, lineIsBelowFloor } = readCore();
+    // A stroked point style (a cross, a star, a dash, a line) is drawn as lines only: its fill draws nothing (CD-120a A6; owner ruling 1,
+    // register 409).
+    const stroked = element === "point" && STROKED_STYLES.includes(optionOf(config, datasetIndex, "pointStyle", "point", index, undefined));
+    if (!stroked && !markIsBelowFloor(alphaOf(config, datasetIndex, "backgroundColor", element, index))) return true;
+    // `borderSkipped: true` leaves out every side of a bar's border, so a clear bar with it draws no outline (CD-120a A5).
+    if (element === "bar" && optionOf(config, datasetIndex, "borderSkipped", "bar", index, undefined) === true) return false;
     const width = optionOf(config, datasetIndex, "borderWidth", element, index, DEFAULTS[element].borderWidth);
     if (!isPlainNumber(width) || lineIsBelowFloor(width)) return false;
-    return !opacityIsBelowFloor(alphaOf(config, datasetIndex, "borderColor", element, index));
+    return !markIsBelowFloor(alphaOf(config, datasetIndex, "borderColor", element, index));
   }
+
+  // Point styles Chart.js draws as lines only: with no border they draw nothing, whatever their fill (CD-120a A6, CD-120r DR7).
+  const STROKED_STYLES = Object.freeze(["cross", "crossRot", "dash", "line", "star"]);
 
   /**
    * Does Chart.js give this bar dataset a width a reader can see? Refused: a `barThickness` or `maxBarThickness` below a pixel, and a
@@ -323,13 +774,65 @@
    * @throws {Object} CANNOT_READ for a width over the limit or a colour that cannot be read
    */
   function lineIsVisible(config, datasetIndex, valueCount) {
-    const { isPlainNumber, lineIsBelowFloor, lineIsOverLimit, opacityIsBelowFloor } = readCore();
+    const { isPlainNumber, lineIsBelowFloor, lineIsOverLimit, markIsBelowFloor, readDashPattern, dashIsSeen, readOption } = readCore();
     if (!optionOf(config, datasetIndex, "showLine", undefined, datasetIndex, DEFAULT_SHOW_LINE)) return false;
     const width = optionOf(config, datasetIndex, "borderWidth", "line", datasetIndex, DEFAULTS.line.borderWidth);
     if (isPlainNumber(width) && lineIsOverLimit(width)) throw CANNOT_READ;
     if (valueCount < 2 || !isPlainNumber(width) || lineIsBelowFloor(width)) return false;
-    return !opacityIsBelowFloor(alphaOf(config, datasetIndex, "borderColor", "line", datasetIndex));
+    if (markIsBelowFloor(alphaOf(config, datasetIndex, "borderColor", "line", datasetIndex))) return false;
+    // A dash that draws under a pixel, or under 1 pixel in every 20 of the line, draws no line a reader can see (CD-120a A7, CD-122a B6,
+    // CD-120r DR7; owner ruling 1, register 409, and ruling 5, register 413). A round or square cap draws each dash a line width longer.
+    const cap = optionOf(config, datasetIndex, "borderCapStyle", "line", datasetIndex, "butt");
+    const pattern = readDashPattern(optionOf(config, datasetIndex, "borderDash", "line", datasetIndex, undefined), cap === "round" || cap === "square" ? width : 0);
+    if (!dashIsSeen(pattern)) return false;
+    // A `segment` style is a function per piece of line, which the config cannot answer for (CD-120a A7: a segment drawn clear).
+    const segment = readOption(config, datasetIndex, "segment").value;
+    if (segment !== undefined && segment !== null && SEGMENT_STYLES.some((name) => typeof segment === "function" || (typeof segment === "object" && segment[name] !== undefined))) {
+      throw CANNOT_READ;
+    }
+    return true;
   }
+
+  /**
+   * The reads lineIsVisible made before CD-123 for a line it then found drawn, kept for a series whose points carry it: a width over the
+   * limit and a colour the reader cannot read refuse the chart whatever the points.
+   * @throws {Object} CANNOT_READ for a width over the limit or a colour that cannot be read
+   */
+  function lineIsReadable(config, datasetIndex, valueCount) {
+    const { isPlainNumber, lineIsBelowFloor, lineIsOverLimit } = readCore();
+    if (!optionOf(config, datasetIndex, "showLine", undefined, datasetIndex, DEFAULT_SHOW_LINE)) return;
+    const width = optionOf(config, datasetIndex, "borderWidth", "line", datasetIndex, DEFAULTS.line.borderWidth);
+    if (isPlainNumber(width) && lineIsOverLimit(width)) throw CANNOT_READ;
+    if (valueCount < 2 || !isPlainNumber(width) || lineIsBelowFloor(width)) return;
+    alphaOf(config, datasetIndex, "borderColor", "line", datasetIndex);
+  }
+
+  /**
+   * Does a line dataset paint a filled area a reader can see (CD-166, ruling 498-1)? It needs two values, a `fill` that Chart.js's filler decodes to
+   * something (not false), and a fill colour at or above the opacity floor: the line's background colour, or the `above` or `below` colour of a `fill`
+   * object. The area does not need the line.
+   * @throws {Object} CANNOT_READ for a value from a function, a fill the reader cannot decode or a colour that cannot be read
+   */
+  function areaIsVisible(config, datasetIndex, valueCount) {
+    const { isOptionObject, markIsBelowFloor } = readCore();
+    if (valueCount < 2) return false;
+    const fillOption = optionOf(config, datasetIndex, "fill", "line", datasetIndex, false);
+    const background = optionOf(config, datasetIndex, "backgroundColor", "line", datasetIndex, DEFAULT_COLOUR);
+    const fill = decodeFill(fillOption, background, datasetIndex, config.data.datasets.length);
+    if (fill === null) throw CANNOT_READ;
+    if (fill === false) return false;
+    const colours = [background];
+    if (isOptionObject(fillOption)) for (const side of ["above", "below"]) if (fillOption[side] !== undefined) colours.push(fillOption[side]);
+    // Where the object names `above` or `below`, those are the colours painted; the background paints the side it does not name.
+    return colours.some((colour) => {
+      const alpha = readCore().readColourAlpha(colour);
+      if (alpha === null) throw CANNOT_READ;
+      return !markIsBelowFloor(alpha);
+    });
+  }
+
+  // The parts of a line's look that a `segment` option can change piece by piece (Chart.js 4.5.1).
+  const SEGMENT_STYLES = Object.freeze(["borderColor", "borderWidth", "borderDash", "borderDashOffset", "borderCapStyle", "borderJoinStyle"]);
 
   /**
    * Is one point of a line dataset drawn where a reader can see it? It needs a radius of at least a pixel, a `pointStyle` that is not false
@@ -342,7 +845,14 @@
     if (isPlainNumber(radius) && pointIsOverLimit(radius)) throw CANNOT_READ;
     if (!isPlainNumber(radius) || pointIsBelowFloor(radius)) return false;
     if (optionOf(config, datasetIndex, "pointStyle", "point", index, undefined) === false) return false;
-    return shapeIsVisible(config, datasetIndex, "point", index);
+    if (!shapeIsVisible(config, datasetIndex, "point", index)) return false;
+    // A point under 2 pixels needs a fill or border at least half opaque (owner ruling 3, register 407).
+    if (radius >= readCore().SMALL_POINT.RADIUS) return true;
+    const { smallPointIsFaint, lineIsBelowFloor } = readCore();
+    const width = optionOf(config, datasetIndex, "borderWidth", "point", index, DEFAULTS.point.borderWidth);
+    const borderAlpha = isPlainNumber(width) && !lineIsBelowFloor(width) ? alphaOf(config, datasetIndex, "borderColor", "point", index) : null;
+    const stroked = STROKED_STYLES.includes(optionOf(config, datasetIndex, "pointStyle", "point", index, undefined));
+    return !smallPointIsFaint(radius, stroked ? null : alphaOf(config, datasetIndex, "backgroundColor", "point", index), borderAlpha);
   }
 
   /**
@@ -356,14 +866,50 @@
    * @returns {boolean} True when the series is in the picture
    */
   function seriesIsDrawn(config, datasetIndex, series) {
+    return seriesDrawnState(config, datasetIndex, series) === SERIES_STATE.DRAWN;
+  }
+
+  /** What the config says of one series in the picture: drawn where a reader can see it, not, or not answerable from the config. */
+  const SERIES_STATE = Object.freeze({ DRAWN: "drawn", PARTLY: "partly", NOT_DRAWN: "not-drawn", UNREADABLE: "unreadable" });
+
+  /** A series told that the picture does not show it, or hides it, is not also told that some of its bars or points are missing. */
+  function dropPartsOfHidden(notes) {
+    const whole = new Set(notes.filter((note) => note.kind === "series-not-seen" || note.kind === "series-same-place").map((note) => note.series));
+    for (let i = notes.length - 1; i >= 0; i -= 1) if (notes[i].kind === "marks-not-seen" && whole.has(notes[i].series)) notes.splice(i, 1);
+  }
+
+  /**
+   * seriesIsDrawn's reading, with the answer "the config cannot say" (a value from a function, a colour the reader does not read) kept apart
+   * from "the picture does not show it" (register 492): the first is described with no warning, the second with one.
+   */
+  function seriesDrawnState(config, datasetIndex, series) {
     const items = series.values.map((_, index) => index);
+    // The marks that can be hidden: a missing value has none, and a bar of value 0 draws no bar, so neither is a hidden mark. A series with no
+    // such mark at all is judged on every item.
+    const valued = items.filter((index) => Number.isFinite(series.values[index]) && !(series.kind === "bar" && series.values[index] === 0));
+    const marks = valued.length > 0 ? valued : items;
+    // Every mark seen, none seen, or some of each.
+    const ofMarks = (seen) => (seen === marks.length ? SERIES_STATE.DRAWN : seen === 0 ? SERIES_STATE.NOT_DRAWN : SERIES_STATE.PARTLY);
     try {
-      if (series.kind === "bar") return barHasWidth(config, datasetIndex) && items.every((index) => shapeIsVisible(config, datasetIndex, "bar", index));
-      // Every point's radius is read even when the line is drawn, because a radius over the limit is refused either way.
+      if (series.kind === "bar") {
+        if (!barHasWidth(config, datasetIndex)) return SERIES_STATE.NOT_DRAWN;
+        return ofMarks(marks.filter((index) => shapeIsVisible(config, datasetIndex, "bar", index)).length);
+      }
+      // Every point's radius is read even when the line is drawn, because a radius over the limit is unreadable either way. A series whose every
+      // point is seen does not lean on its line, so a line the config cannot answer for (a `segment` style) leaves unread only a series that needs it.
       const points = items.map((index) => pointIsVisible(config, datasetIndex, index));
-      return lineIsVisible(config, datasetIndex, items.length) || points.every(Boolean);
+      const seen = marks.filter((index) => points[index]).length;
+      if (seen === marks.length) {
+        lineIsReadable(config, datasetIndex, items.length);
+        return SERIES_STATE.DRAWN;
+      }
+      // CD-166 (ruling 498-1; CD-165 T8(a)): a filled area at or over the opacity floor shows the series, line or no line (a large blue area, whose
+      // outline is clear, is plain to see). A line that is seen settles it first, so a fill is read only for a series the line does not show.
+      // A series whose line or area shows says nothing of its points.
+      if (lineIsVisible(config, datasetIndex, items.length) || areaIsVisible(config, datasetIndex, items.length)) return SERIES_STATE.DRAWN;
+      return ofMarks(seen);
     } catch (problem) {
-      if (problem === CANNOT_READ) return false;
+      if (problem === CANNOT_READ) return SERIES_STATE.UNREADABLE;
       throw problem;
     }
   }
@@ -392,34 +938,44 @@
   /**
    * Is a bar series drawn completely behind another (owner ruling 4)? With `grouped: false` Chart.js centres a dataset's bars on the category,
    * so they sit on top of the others'. It draws the datasets from the last to the first (a lower `order` is drawn later), so the first is on
-   * top. A series is refused when one drawn on top of it reaches at least as far to each side: it is then as wide or wider, and the one
-   * behind shows only where its bars are taller. Two series that cannot be compared (one in pixels and one in shares, or a width that cannot
-   * be read) are refused when either is not grouped.
+   * top. A series is behind another when one drawn on top of it reaches at least as far to each side: it is then as wide or wider, and the one
+   * behind shows only where its bars are taller.
+   * It no longer refuses (register 492): each series known to sit behind another is given a note, and two series whose places cannot be
+   * compared (one in pixels and one in shares, a width that cannot be read) are described with no note, because nothing is known about the picture.
+   * A series sits "in the same place" only when its bars share the other's centre and width and no value of it reaches past the other's,
+   * so no part of it shows; otherwise it is "behind" and shows where its bars are taller.
    * @param {Object} config - A Chart.js config
-   * @returns {boolean} True when a bar series sits behind another that is at least as wide
+   * @param {Object} model - from toModel(config)
+   * @returns {Object[]} One note for each bar series behind another, in series order: `series-same-place` or `bars-behind`, naming the series and the one in front
    */
-  function hasCoveredBars(config) {
+  function barsBehindOthers(config, model) {
     const { KIND_BY_TYPE } = readCore();
     const datasets = config.data.datasets;
     const bars = datasets.map((dataset, index) => index).filter((index) => KIND_BY_TYPE[datasets[index].type || config.type] === "bar");
-    if (bars.length < 2) return false;
+    if (bars.length < 2) return [];
     try {
       const grouped = bars.filter((index) => optionOf(config, index, "grouped", undefined, index, true));
-      if (grouped.length === bars.length) return false;
+      if (grouped.length === bars.length) return [];
       const places = new Map(bars.map((index) => [index, barPlace(config, index, grouped)]));
       // Chart.js sorts by `order` (not set is 0) and then by index, and draws from the end of that list, so the first in it is on top.
       const drawOrder = bars.slice().sort((a, b) => (datasets[a].order || 0) - (datasets[b].order || 0) || a - b);
-      return drawOrder.some((top, position) =>
-        drawOrder.slice(position + 1).some((behind) => {
-          if (grouped.includes(top) && grouped.includes(behind)) return false;
+      const inFront = new Map();
+      drawOrder.forEach((top, position) =>
+        drawOrder.slice(position + 1).forEach((behind) => {
+          if (grouped.includes(top) && grouped.includes(behind)) return;
           const front = places.get(top);
           const back = places.get(behind);
-          if (front === null || back === null || front.inPixels !== back.inPixels) return true;
-          return front.centre - front.width / 2 <= back.centre - back.width / 2 && front.centre + front.width / 2 >= back.centre + back.width / 2;
+          if (front === null || back === null || front.inPixels !== back.inPixels) return;
+          const covers = front.centre - front.width / 2 <= back.centre - back.width / 2 && front.centre + front.width / 2 >= back.centre + back.width / 2;
+          if (covers && !inFront.has(behind)) inFront.set(behind, top);
         }),
       );
+      return [...inFront.keys()]
+        .sort((a, b) => a - b)
+        .map((behind) => barNote(config, model, grouped, behind, inFront.get(behind)))
+        .filter((note) => note !== null);
     } catch (problem) {
-      if (problem === CANNOT_READ) return true;
+      if (problem === CANNOT_READ) return [];
       throw problem;
     }
   }
@@ -480,6 +1036,23 @@
   const api = {
     classify,
     legendIsDrawn,
+    // A line dataset and a radar dataset are both a line with points: chartjs-radial.js asks this one question in the same way (CD-118).
+    seriesIsDrawn,
+    // The radar asks the same question and keeps "the picture does not show it" apart from "the config cannot say" (register 494).
+    seriesDrawnState,
+    SERIES_STATE,
+    // The radar tells its series of one colour by what each draws, a line among them.
+    lineIsVisible,
+    // A scatter chart asks whether its filled area is seen in the same way (chartjs-points.js), and what this file throws where it cannot say.
+    areaIsVisible,
+    CANNOT_READ,
+    // The scatter and radar files mark their own cover findings in the same way (see coveredNote).
+    coveredNote,
+    dropPartsOfHidden,
+    // The radar's under-fill rule gives a series the same reach and curve test as a line's (chartjs-radial.js).
+    isCurvedLine,
+    linePixelReach,
+    unitsForPixel,
     composeXychart,
     setLogLevel: function (level) {
       if (typeof level === "number" && level >= 0 && level <= 3) {

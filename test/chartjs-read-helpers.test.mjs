@@ -139,7 +139,8 @@ test("two colours are the same text when only letter case and spaces differ", ()
 // ---------------------------------------------------------------------
 
 test("the floors are the owner's (register 398, ruling 1), frozen", () => {
-  assert.deepEqual({ ...read.FLOORS }, { TEXT_SIZE: 6, POINT_RADIUS: 1, LINE_WIDTH: 1, OPACITY: 0.2, PIXEL_RATIO: 0.5 });
+  // CD-166 (ruling 498-1): the pixel ratio floor is 0.3, not 0.5 (a plain chart is a little soft at 0.49, and the text cannot be read at 0.25).
+  assert.deepEqual({ ...read.FLOORS }, { TEXT_SIZE: 6, POINT_RADIUS: 1, LINE_WIDTH: 1, OPACITY: 0.2, MARK_OPACITY: 0.05, PIXEL_RATIO: 0.3 });
   assert.equal(Object.isFrozen(read.FLOORS), true);
 });
 
@@ -155,14 +156,46 @@ test("each floor has its own test: a value at the floor passes and one just belo
   const floors = [
     [read.textIsBelowFloor, 6],
     [read.pointIsBelowFloor, 1],
-    [read.lineIsBelowFloor, 1],
+    [read.dashLengthIsBelowFloor, 1],
     [read.opacityIsBelowFloor, 0.2],
-    [read.pixelRatioIsBelowFloor, 0.5],
+    [read.markIsBelowFloor, 0.05],
+    [read.pixelRatioIsBelowFloor, 0.3],
   ];
   for (const [isBelow, floor] of floors) {
     assert.equal(isBelow(floor), false, `${isBelow.name} at ${floor}`);
     assert.equal(isBelow(floor - 0.01), true, `${isBelow.name} below ${floor}`);
   }
+});
+
+test("a line, a border or a bar is absent only at a width of 0 or less; one under a pixel is drawn (CD-166, ruling 498-1)", () => {
+  assert.equal(read.lineIsBelowFloor(0), true, "0 is absent");
+  assert.equal(read.lineIsBelowFloor(-1), true, "a negative width is absent");
+  assert.equal(read.lineIsBelowFloor(0.01), false, "0.01 is over 0");
+  assert.equal(read.lineIsBelowFloor(0.5), false, "0.5 is drawn, thin");
+  assert.equal(read.lineIsBelowFloor(0.99), false, "0.99 is drawn, thin");
+  assert.equal(read.lineIsBelowFloor(1), false, "1 is drawn");
+});
+
+test("a padding moves a title off the canvas only on the side that moves its text, and by at least the text's own size (CD-166, ruling 498-1)", () => {
+  const { paddingMovesTextOff, readPaddingSide } = read;
+  // A number is every side.
+  assert.equal(paddingMovesTextOff(-11, "top", 12), false, "11 under the size");
+  assert.equal(paddingMovesTextOff(-12, "top", 12), true, "equal to the size");
+  assert.equal(paddingMovesTextOff(-13, "top", 12), true);
+  assert.equal(paddingMovesTextOff(10, "top", 12), false, "positive");
+  // An object: the title at the top is moved by `top`, at the bottom by `bottom`, at the left and right by `top`.
+  assert.equal(paddingMovesTextOff({ top: 10, bottom: -20 }, "top", 12), false, "the other side only resizes the box");
+  assert.equal(paddingMovesTextOff({ top: -12, bottom: 10 }, "top", 12), true);
+  assert.equal(paddingMovesTextOff({ top: 10, bottom: -12 }, "bottom", 12), true);
+  assert.equal(paddingMovesTextOff({ top: -12 }, "bottom", 12), false);
+  assert.equal(paddingMovesTextOff({ top: -12 }, "left", 12), true);
+  assert.equal(paddingMovesTextOff({ y: -12 }, "top", 12), true, "y stands for top and bottom");
+  // Cannot be read, or no size: says nothing.
+  assert.equal(paddingMovesTextOff("x", "top", 12), false);
+  assert.equal(paddingMovesTextOff({ top: "x" }, "top", 12), false);
+  assert.equal(paddingMovesTextOff(-50, "top", null), false);
+  assert.equal(readPaddingSide({ top: 3 }, "left"), 0);
+  assert.equal(readPaddingSide({ x: 4 }, "right"), 4);
 });
 
 test("each limit has its own test: a value at the limit passes and one just over does not", () => {
@@ -290,25 +323,38 @@ test("a title block's text is read only when Chart.js draws it where a reader ca
   assert.deepEqual(read.readTitleBlock({}, "subtitle"), { text: undefined, refused: false });
 });
 
-test("a title block is refused when it may be drawn over a limit, or cannot be read", () => {
+test("a title block is refused when it cannot be read, and listed as oversized (not refused) when it may be drawn over a limit (CD-164-3, register 495)", () => {
   const refused = [
-    { display: true, text: "T", padding: 26 },
-    { display: true, text: "T", padding: 51 },
-    { display: true, text: "T", padding: { top: 200 } },
     { display: true, text: "T", padding: () => 5 },
-    { display: true, text: "T", font: { size: 31 } },
-    { display: true, text: "T", font: { size: 100 } },
-    { display: true, text: "T", font: { size: 101 } },
     { display: true, text: "T", font: () => ({ size: 3 }) },
     { display: true, text: "T", color: () => "red" },
     { display: true, text: "T", color: "hwb(0 0% 0%)" },
-    { display: () => false, text: "T", padding: 200 },
   ];
   for (const title of refused) {
     assert.equal(read.readTitleBlock(titled(title), "title").refused, true, JSON.stringify(title));
     assert.equal(read.readTitleBlock({ plugins: { subtitle: title } }, "subtitle").refused, true, JSON.stringify(title));
   }
+  // Over a limit: read, not refused, and the part is named in `oversized` (the title's keys for a title, the subtitle's for a subtitle).
+  const O = read.OVERSIZE;
+  const over = [
+    [{ display: true, text: "T", padding: 26 }, [O.TITLE_PADDING], [O.SUBTITLE_PADDING]],
+    [{ display: true, text: "T", padding: 51 }, [O.TITLE_PADDING], [O.SUBTITLE_PADDING]],
+    [{ display: true, text: "T", padding: { top: 200 } }, [O.TITLE_PADDING], [O.SUBTITLE_PADDING]],
+    [{ display: true, text: "T", font: { size: 31 } }, [O.TITLE_TEXT], [O.SUBTITLE_TEXT]],
+    [{ display: true, text: "T", font: { size: 100 } }, [O.TITLE_TEXT], [O.SUBTITLE_TEXT]],
+    [{ display: true, text: "T", font: { size: 101 } }, [O.TITLE_TEXT], [O.SUBTITLE_TEXT]],
+    [{ display: () => false, text: "T", padding: 200 }, [O.TITLE_PADDING], [O.SUBTITLE_PADDING]],
+    [{ display: true, text: "T", padding: 200, font: { size: 101 } }, [O.TITLE_PADDING, O.TITLE_TEXT], [O.SUBTITLE_PADDING, O.SUBTITLE_TEXT]],
+  ];
+  for (const [title, forTitle, forSubtitle] of over) {
+    const [asTitle, asSubtitle] = [read.readTitleBlock(titled(title), "title"), read.readTitleBlock({ plugins: { subtitle: title } }, "subtitle")];
+    assert.equal(asTitle.refused, false, JSON.stringify(title));
+    assert.deepEqual(asTitle.oversized, forTitle, JSON.stringify(title));
+    assert.equal(asSubtitle.refused, false, JSON.stringify(title));
+    assert.deepEqual(asSubtitle.oversized, forSubtitle, JSON.stringify(title));
+  }
   assert.equal(read.readTitleBlock(titled({ display: true, text: "T", padding: 25, font: { size: 30 } }), "title").refused, false);
+  assert.equal(read.readTitleBlock(titled({ display: true, text: "T", padding: 25, font: { size: 30 } }), "title").oversized, undefined, "at the limits: no oversized field");
 });
 
 test("an axis title is read only when its display is truthy and the axis is shown (ruling 3)", () => {
@@ -336,9 +382,13 @@ test("an axis title is read only when its display is truthy and the axis is show
     { title: { display: true, text: "R", font: { size: 5 } } },
   ];
   for (const scale of absent) assert.deepEqual(read.readAxisTitle(scale), { text: undefined, refused: false }, JSON.stringify(scale));
-  for (const title of [{ display: true, text: "R", font: { size: 101 } }, { display: true, text: "R", color: "lab(50% 40 59.5)" }, { display: () => true, text: "R", font: () => ({}) }]) {
+  for (const title of [{ display: true, text: "R", color: "lab(50% 40 59.5)" }, { display: () => true, text: "R", font: () => ({}) }]) {
     assert.equal(read.readAxisTitle({ title }).refused, true, JSON.stringify(title));
   }
+  // CD-164-3 (register 495): a text size over the limit is read, not refused, and listed as oversized.
+  const big = read.readAxisTitle({ title: { display: true, text: "R", font: { size: 101 } } });
+  assert.equal(big.refused, false);
+  assert.deepEqual(big.oversized, [read.OVERSIZE.AXIS_TITLE_TEXT]);
 });
 
 const legendOf = (options) => read.readLegend({ type: "bar", data: { labels: [], datasets: [] }, ...(options === undefined ? {} : { options }) });
@@ -386,19 +436,25 @@ test("the legend draws the series name only in the forms measured to draw it whe
   assert.equal(legendOf({ color: "transparent", plugins: { legend: { labels: { color: "black" } } } }).drawsName, true);
 });
 
-test("the legend is refused when it may be drawn over a limit, or cannot be read", () => {
+test("the legend is refused when it cannot be read, and listed as oversized (not refused) when it may be drawn over a limit (CD-164-3, register 495)", () => {
   const refused = [
-    { plugins: { legend: { labels: { font: { size: 101 } } } } },
     { plugins: { legend: { labels: { font: () => ({ size: 0 }) } } } },
-    { plugins: { legend: { labels: { boxWidth: 101 } } } },
     { plugins: { legend: { labels: { boxWidth: () => 5 } } } },
-    { plugins: { legend: { labels: { padding: 51 } } } },
     { plugins: { legend: { labels: { color: "oklch(60% 0.15 50)" } } } },
     { plugins: { legend: { labels: { color: () => "red" } } } },
     { color: "color(srgb 1 0 0 / 0)" },
-    { plugins: { legend: { display: () => false, labels: { padding: 5000 } } } },
   ];
   for (const options of refused) assert.deepEqual(legendOf(options), { drawsName: false, refused: true }, JSON.stringify(options));
+  const O = read.OVERSIZE;
+  const over = [
+    [{ plugins: { legend: { labels: { font: { size: 101 } } } } }, [O.LEGEND_TEXT], true],
+    [{ plugins: { legend: { labels: { boxWidth: 101 } } } }, [O.LEGEND_BOX], true],
+    [{ plugins: { legend: { labels: { padding: 51 } } } }, [O.LEGEND_PADDING], true],
+    [{ plugins: { legend: { labels: { boxWidth: 101, padding: 51, font: { size: 101 } } } } }, [O.LEGEND_BOX, O.LEGEND_PADDING, O.LEGEND_TEXT], true],
+    // A legend whose display comes from a function may still take room, so its limits are told; its name is not counted.
+    [{ plugins: { legend: { display: () => false, labels: { padding: 5000 } } } }, [O.LEGEND_PADDING], false],
+  ];
+  for (const [options, expected, draws] of over) assert.deepEqual(legendOf(options), { drawsName: draws, refused: false, oversized: expected }, JSON.stringify(options));
   // A legend that is off takes no room, so its options are not tested.
   assert.deepEqual(legendOf({ plugins: { legend: { display: false, labels: { padding: 5000, font: { size: 5000 } } } } }), { drawsName: false, refused: false });
 });

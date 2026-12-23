@@ -30,6 +30,19 @@ const two = (type, extraB = {}, options, extraA = {}) => ({
 const legendOff = { plugins: { legend: { display: false } } };
 const TYPES = ["bar", "line", "pie"];
 
+// CD-164 (register 492, ruling 450: the data is always described). A chart the picture shows less of than the words say is still described from
+// its data, with a warning for each series or segment: `told` reads the warnings as "kind:what it names", and the data words are the plain
+// chart's own. A chart whose picture the config cannot answer for (a colour from a function, a size over the limit) is described with no warning.
+const told = (got) => got.warnings.map((w) => `${w.kind}:${w.series ?? w.item ?? ""}`);
+// A plain chart may carry a warning of its own (series in one colour, CD-164-2, register 494), so its data words are read from `dataOnly` where it has one.
+const dataWordsOf = (plain) => ({ short: (plain.dataOnly || plain).short, shortHTML: (plain.dataOnly || plain).shortHTML, detailed: (plain.dataOnly || plain).detailed });
+function describedWith(config, plain, expected, name) {
+  const got = describe(config);
+  assert.equal(got.supported, true, `${name}: described`);
+  assert.deepEqual(told(got), expected, `${name}: its warnings`);
+  assert.deepEqual(got.dataOnly, dataWordsOf(plain), `${name}: its data words are the plain chart's`);
+}
+
 const NAMED = 'A bar chart showing "Sales" for three days. Values range from 3 to 5 with an average of 4.';
 const UNNAMED = "A bar chart for three days. Values range from 3 to 5 with an average of 4.";
 
@@ -106,7 +119,11 @@ test("a null Chart.js draws beside changes nothing", () => {
   };
   for (const type of TYPES) {
     const plain = describe(one(type));
-    for (const [name, options] of Object.entries(drawn)) assert.deepEqual(describe(one(type, options)), plain, `${type}, ${name}`);
+    for (const [name, options] of Object.entries(drawn)) {
+      // CD-121: any scale on a pie or doughnut is refused (owner ruling 5, register 407).
+      const expected = options.scales && (type === "pie" || type === "doughnut") ? INVALID : plain;
+      assert.deepEqual(describe(one(type, options)), expected, `${type}, ${name}`);
+    }
   }
   // A legend that is not drawn never reads its labels or its title.
   const off = describe(one("bar", legendOff));
@@ -236,39 +253,47 @@ test("legend text at the floors keeps the series name", () => {
 // size limits (ruling 10; F9, CD-115p R11, CD-115d E13)
 // ---------------------------------------------------------------------
 
-test("an option over a size limit is refused for bar, line and pie, and the same option at the limit is not (ruling 10)", () => {
+// CD-164-3 (register 495, ruling 495-1): an option over a size limit is described with one `oversized` warning, in the drawn call's own words, and the data words are
+// the at-limit chart's. One that cannot be read still refuses.
+const oversizedThings = (got) => (got.warnings || []).filter((w) => w.kind === "oversized").map((w) => w.thing);
+const dataWords = (got) => got.dataOnly || { short: got.short, shortHTML: got.shortHTML, detailed: got.detailed };
+function overTheLimit(over, atLimit, thing, name) {
+  const [plain, got] = [describe(atLimit), describe(over)];
+  assert.equal(plain.supported, true, `${name}, at the limit`);
+  assert.deepEqual(oversizedThings(plain), [], `${name}, at the limit: no oversized warning`);
+  assert.equal(got.supported, true, `${name}, over the limit: described`);
+  // CD-166 (ruling 498-1; CD-165 T11): over the limit it is described with NO warning (CD-164-3 told it as `oversized`, "the picture gives so much room to ${thing}").
+  assert.equal(got.warnings, undefined, `${name}, over the limit: no warning at all (CD-164-3 said oversized: ${thing})`);
+  assert.deepEqual(dataWords(got), dataWords(plain), `${name}, over the limit: its data words are the at-limit chart's`);
+}
+
+test("an option over a size limit is described, with no warning, for bar, line and pie, and the same option at the limit has none (ruling 10; CD-166)", () => {
   const pairs = {
-    "layout padding": [{ layout: { padding: 25 } }, { layout: { padding: 26 } }],
-    "layout padding, one side": [{ layout: { padding: { left: 25 } } }, { layout: { padding: { left: 300, right: 300 } } }],
-    "title padding": [{ plugins: { title: { display: true, text: "T", padding: 25 } } }, { plugins: { title: { display: true, text: "T", padding: 200 } } }],
-    "title padding, one side": [{ plugins: { title: { display: true, text: "T", padding: { top: 25 } } } }, { plugins: { title: { display: true, text: "T", padding: { top: 26 } } } }],
-    "title text": [{ plugins: { title: { display: true, text: "T", font: { size: 30 } } } }, { plugins: { title: { display: true, text: "T", font: { size: 31 } } } }],
-    "subtitle padding": [{ plugins: { subtitle: { display: true, text: "S", padding: 25 } } }, { plugins: { subtitle: { display: true, text: "S", padding: 26 } } }],
-    "subtitle text": [{ plugins: { subtitle: { display: true, text: "S", font: { size: 30 } } } }, { plugins: { subtitle: { display: true, text: "S", font: { size: 31 } } } }],
-    "legend text": [{ plugins: { legend: { labels: { font: { size: 100 } } } } }, { plugins: { legend: { labels: { font: { size: 5000 } } } } }],
-    "legend box width": [{ plugins: { legend: { labels: { boxWidth: 100 } } } }, { plugins: { legend: { labels: { boxWidth: 5000 } } } }],
-    "legend label padding": [{ plugins: { legend: { labels: { padding: 50 } } } }, { plugins: { legend: { labels: { padding: 51 } } } }],
+    "layout padding": [{ layout: { padding: 25 } }, { layout: { padding: 26 } }, "the space round the chart"],
+    "layout padding, one side": [{ layout: { padding: { left: 25 } } }, { layout: { padding: { left: 300, right: 300 } } }, "the space round the chart"],
+    "title padding": [{ plugins: { title: { display: true, text: "T", padding: 25 } } }, { plugins: { title: { display: true, text: "T", padding: 200 } } }, "the space round the title"],
+    "title padding, one side": [{ plugins: { title: { display: true, text: "T", padding: { top: 25 } } } }, { plugins: { title: { display: true, text: "T", padding: { top: 26 } } } }, "the space round the title"],
+    "title text": [{ plugins: { title: { display: true, text: "T", font: { size: 30 } } } }, { plugins: { title: { display: true, text: "T", font: { size: 31 } } } }, "the title"],
+    "subtitle padding": [{ plugins: { subtitle: { display: true, text: "S", padding: 25 } } }, { plugins: { subtitle: { display: true, text: "S", padding: 26 } } }, "the space round the subtitle"],
+    "subtitle text": [{ plugins: { subtitle: { display: true, text: "S", font: { size: 30 } } } }, { plugins: { subtitle: { display: true, text: "S", font: { size: 31 } } } }, "the subtitle"],
+    "legend text": [{ plugins: { legend: { labels: { font: { size: 100 } } } } }, { plugins: { legend: { labels: { font: { size: 5000 } } } } }, "the legend's text"],
+    "legend box width": [{ plugins: { legend: { labels: { boxWidth: 100 } } } }, { plugins: { legend: { labels: { boxWidth: 5000 } } } }, "the legend's colour keys"],
+    "legend label padding": [{ plugins: { legend: { labels: { padding: 50 } } } }, { plugins: { legend: { labels: { padding: 51 } } } }, "the space in the legend"],
   };
   for (const type of TYPES) {
-    for (const [name, [atLimit, over]] of Object.entries(pairs)) {
-      assert.equal(describe(one(type, atLimit)).supported, true, `${type}, ${name}, at the limit`);
-      assert.deepEqual(describe(one(type, over)), INVALID, `${type}, ${name}, over the limit`);
-    }
+    for (const [name, [atLimit, over, thing]] of Object.entries(pairs)) overTheLimit(one(type, over), one(type, atLimit), thing, `${type}, ${name}`);
   }
 });
 
-test("a scale's text and grid lines have limits too, and a title or subtitle that is off is not tested", () => {
+test("a scale's text and grid lines have limits too (described with no warning, CD-166; told as oversized in CD-164-3), and a title or subtitle that is off is not tested", () => {
   const pairs = {
-    "axis title text": [{ scales: { y: { title: { display: true, text: "R", font: { size: 100 } } } } }, { scales: { y: { title: { display: true, text: "R", font: { size: 101 } } } } }],
-    "tick text": [{ scales: { y: { ticks: { font: { size: 100 } } } } }, { scales: { y: { ticks: { font: { size: 101 } } } } }],
-    "grid line width": [{ scales: { x: { grid: { lineWidth: 20 } } } }, { scales: { x: { grid: { lineWidth: 21 } } } }],
-    "grid line widths in a list": [{ scales: { x: { grid: { lineWidth: [1, 20] } } } }, { scales: { x: { grid: { lineWidth: [1, 21] } } } }],
+    "axis title text": [{ scales: { y: { title: { display: true, text: "R", font: { size: 100 } } } } }, { scales: { y: { title: { display: true, text: "R", font: { size: 101 } } } } }, "the title of the y-axis"],
+    "tick text": [{ scales: { y: { ticks: { font: { size: 100 } } } } }, { scales: { y: { ticks: { font: { size: 101 } } } } }, "the labels on the y-axis"],
+    "grid line width": [{ scales: { x: { grid: { lineWidth: 20 } } } }, { scales: { x: { grid: { lineWidth: 21 } } } }, "the grid lines of the x-axis"],
+    "grid line widths in a list": [{ scales: { x: { grid: { lineWidth: [1, 20] } } } }, { scales: { x: { grid: { lineWidth: [1, 21] } } } }, "the grid lines of the x-axis"],
   };
   for (const type of ["bar", "line"]) {
-    for (const [name, [atLimit, over]] of Object.entries(pairs)) {
-      assert.equal(describe(one(type, atLimit)).supported, true, `${type}, ${name}, at the limit`);
-      assert.deepEqual(describe(one(type, over)), INVALID, `${type}, ${name}, over the limit`);
-    }
+    for (const [name, [atLimit, over, thing]] of Object.entries(pairs)) overTheLimit(one(type, over), one(type, atLimit), thing, `${type}, ${name}`);
     assert.deepEqual(describe(one(type, { scales: { x: { grid: { lineWidth: () => 1 } } } })), INVALID, `${type}, a grid width from a function`);
   }
   const plain = describe(one("bar"));
@@ -276,12 +301,15 @@ test("a scale's text and grid lines have limits too, and a title or subtitle tha
   assert.deepEqual(describe(one("bar", { plugins: { subtitle: { text: "S", padding: 200 } } })), plain);
 });
 
-test("a line series' point radius or line width over 20 is refused, and 20 is not", () => {
-  assert.equal(describe(two("line", { pointRadius: 20, borderWidth: 20 })).supported, true);
-  assert.deepEqual(describe(two("line", { pointRadius: 21 })), INVALID);
-  assert.deepEqual(describe(two("line", { borderWidth: 21 })), INVALID);
-  assert.deepEqual(describe(two("line", {}, { elements: { point: { radius: 21 } } })), INVALID);
-  assert.deepEqual(describe(two("line", { pointRadius: [3, 21, 3] })), INVALID);
+test("a line series' point radius over 20 cannot be read, so it is described with no warning (register 492); two lines 20 wide or more are told (CD-166-2)", () => {
+  const plain = describe(two("line"));
+  assert.equal(describe(two("line", { pointRadius: 20 })).supported, true);
+  assert.deepEqual(describe(two("line", { pointRadius: 21 })), plain);
+  // `two` sets the extra on one of its two series: the wide one is told, the other is not.
+  for (const width of [20, 21]) assert.deepEqual(describe(two("line", { borderWidth: width })).warnings.map((w) => w.kind), ["oversized"], `width ${width}`);
+  assert.equal(describe(two("line", { borderWidth: 19 })).warnings, undefined);
+  assert.deepEqual(describe(two("line", {}, { elements: { point: { radius: 21 } } })), plain);
+  assert.deepEqual(describe(two("line", { pointRadius: [3, 21, 3] })), plain);
 });
 
 // ---------------------------------------------------------------------
@@ -302,14 +330,14 @@ test("a text size or colour the library cannot read is refused, never trusted", 
   for (const [name, options] of Object.entries(unread)) assert.deepEqual(describe(one("bar", options)), INVALID, name);
 });
 
-test("a series colour the library cannot read is refused, whatever it would draw", () => {
+test("a series colour the library cannot read is described with no warning, whatever it would draw (register 492)", () => {
   for (const colour of ["hwb(0 0% 0%)", "hwb(0 0% 0% / 0)", "color-mix(in srgb, red, blue)", "rgb(calc(100 + 100) 0 0)", "currentcolor", () => "red"]) {
-    assert.deepEqual(describe(two("bar", { backgroundColor: colour })), INVALID, `bar, ${String(colour)}`);
-    assert.deepEqual(describe(two("line", { borderColor: colour })), INVALID, `line, ${String(colour)}`);
-    assert.deepEqual(describe(one("pie", undefined, { backgroundColor: colour })), INVALID, `pie, ${String(colour)}`);
+    assert.deepEqual(describe(two("bar", { backgroundColor: colour })), describe(two("bar")), `bar, ${String(colour)}`);
+    assert.deepEqual(describe(two("line", { borderColor: colour })), describe(two("line")), `line, ${String(colour)}`);
+    assert.deepEqual(describe(one("pie", undefined, { backgroundColor: colour })), describe(one("pie")), `pie, ${String(colour)}`);
   }
   // A null colour is a value Chart.js uses, and a canvas does not read it, where another dataset's colour keeps the colours plugin from writing.
-  assert.deepEqual(describe(two("bar", { backgroundColor: null })), INVALID);
+  assert.deepEqual(describe(two("bar", { backgroundColor: null })), describe(two("bar")));
   // On its own the plugin paints over it with the palette (CD-116m), so the chart is the plain one.
   assert.deepEqual(describe(one("pie", undefined, { backgroundColor: null })), describe(one("pie")));
 });
@@ -318,19 +346,27 @@ test("a series colour the library cannot read is refused, whatever it would draw
 // animation, pixel ratio, scale hooks and ticks (ruling 2; RR16, RR18, E10 to E12, E14)
 // ---------------------------------------------------------------------
 
-test("an animation delay or duration over 10 seconds is refused, at every place Chart.js reads it (RR16, E12)", () => {
+test("a long animation is described; a delay or duration that is not a finite number is refused at every place Chart.js reads it (register 498-3)", () => {
   for (const type of TYPES) {
-    assert.deepEqual(describe(one(type, { animation: { delay: 10001 } })), INVALID, `${type}, delay`);
-    assert.deepEqual(describe(one(type, { animation: { duration: 1e9 } })), INVALID, `${type}, duration`);
-    assert.deepEqual(describe(one(type, { animation: { delay: () => 0 } })), INVALID, `${type}, a delay from a function`);
-    assert.deepEqual(describe(one(type, undefined, { animation: { delay: 60000 } })), INVALID, `${type}, the dataset`);
-    assert.deepEqual(describe(one(type, { datasets: { [type]: { animation: { duration: 60000 } } } })), INVALID, `${type}, options.datasets`);
-    assert.deepEqual(describe(one(type, undefined, { datasets: { [type]: { animation: { duration: 60000 } } } })), INVALID, `${type}, the dataset's own datasets entry`);
-    assert.deepEqual(describe(one(type, { animations: { numbers: { duration: 1e9 } } })), INVALID, `${type}, one property's duration`);
     const plain = describe(one(type));
-    for (const animation of [false, {}, { delay: 10000, duration: 10000 }, { duration: 0 }, { easing: "linear" }]) {
-      assert.deepEqual(describe(one(type, { animation })), plain, `${type}, ${JSON.stringify(animation)}`);
-    }
+    for (const [name, config] of [
+      ["delay", one(type, { animation: { delay: 10001 } })],
+      ["duration", one(type, { animation: { duration: 1e9 } })],
+      ["the dataset", one(type, undefined, { animation: { delay: 60000 } })],
+      ["options.datasets", one(type, { datasets: { [type]: { animation: { duration: 60000 } } } })],
+      ["one property's duration", one(type, { animations: { numbers: { duration: 1e9 } } })],
+      ["delay and duration together", one(type, { animation: { delay: 10000, duration: 10000 } })],
+      ["transitions.default duration", one(type, { transitions: { default: { animation: { duration: 1e9 } } } })],
+      ["a hover transition", one(type, { transitions: { active: { animation: { duration: 1e9 } } } })],
+    ]) assert.deepEqual(describe(config), plain, `${type}, ${name}`);
+    for (const [name, config] of [
+      ["a delay from a function", one(type, { animation: { delay: () => 0 } })],
+      ["an infinite duration", one(type, { animation: { duration: Infinity } })],
+      ["a duration written as text", one(type, { animation: { duration: "11000" } })],
+      ["a loop with a long duration", one(type, { animation: { duration: 20000, loop: true } })],
+      ["a function in the dataset's place", one(type, undefined, { animation: () => ({}) })],
+      ["transitions.default end value", one(type, { transitions: { default: { animations: { numbers: { to: 0 } } } } })],
+    ]) assert.deepEqual(describe(config), INVALID, `${type}, ${name}`);
   }
 });
 
@@ -342,11 +378,18 @@ test("an animation with an end value is refused: Chart.js finishes on a picture 
   }
 });
 
-test("a devicePixelRatio below 0.5 is refused, and one Chart.js does not use is not (E14)", () => {
+test("a devicePixelRatio below 0.3 is described with a chart-too-small warning, worded as blur (CD-166, ruling 498-1; 0.5 in CD-164-3); one that cannot be read is refused; one Chart.js does not use is not (E14)", () => {
   for (const type of TYPES) {
     const plain = describe(one(type));
-    for (const ratio of [0.49, 0.1, 0.01, "0.01", -1, () => 0.01, "x"]) assert.deepEqual(describe(one(type, { devicePixelRatio: ratio })), INVALID, `${type}, ${String(ratio)}`);
-    for (const ratio of [0.5, 1, 2, "2", 0, "", null, undefined]) assert.deepEqual(describe(one(type, { devicePixelRatio: ratio })), plain, `${type}, ${String(ratio)}`);
+    for (const ratio of [0.29, 0.1, 0.01, "0.01"]) {
+      const got = describe(one(type, { devicePixelRatio: ratio }));
+      assert.deepEqual(got.warnings.map((w) => w.kind), ["chart-too-small"], `${type}, ${String(ratio)}`);
+      assert.deepEqual(got.warnings.map((w) => w.sentence), ["The picture is drawn too blurred to read its text."], `${type}, ${String(ratio)}: the sentence`);
+      assert.deepEqual(got.dataOnly, { short: plain.short, shortHTML: plain.shortHTML, detailed: plain.detailed }, `${type}, ${String(ratio)}: its data words are the plain chart's`);
+    }
+    for (const ratio of [-1, () => 0.01, "x"]) assert.deepEqual(describe(one(type, { devicePixelRatio: ratio })), INVALID, `${type}, ${String(ratio)}`);
+    // 0.3 is the floor itself, and 0.49 and 0.4 are a plain chart a little soft (CD-165 T10): no warning.
+    for (const ratio of [0.3, 0.4, 0.49, 0.5, 1, 2, "2", 0, "", null, undefined]) assert.deepEqual(describe(one(type, { devicePixelRatio: ratio })), plain, `${type}, ${String(ratio)}`);
   }
 });
 
@@ -359,10 +402,10 @@ test("a scale hook function is refused: it can move the axis after the config wa
   }
 });
 
-test("a tick count over 1000 is refused, and a tick count Chart.js draws in milliseconds is not (RR18)", () => {
+test("a tick count over 1000 is described with no warning (CD-166; oversized in CD-164-3), one that cannot be read is refused, and a tick count Chart.js draws in milliseconds has no warning (RR18)", () => {
   for (const type of ["bar", "line"]) {
-    assert.deepEqual(describe(one(type, { scales: { y: { ticks: { count: 1001 } } } })), INVALID, type);
-    assert.deepEqual(describe(one(type, { scales: { y: { ticks: { count: 1e6 } } } })), INVALID, type);
+    overTheLimit(one(type, { scales: { y: { ticks: { count: 1001 } } } }), one(type, { scales: { y: { ticks: { count: 1000 } } } }), "the marks on the y-axis", `${type}, 1001`);
+    overTheLimit(one(type, { scales: { y: { ticks: { count: 1e6 } } } }), one(type, { scales: { y: { ticks: { count: 1000 } } } }), "the marks on the y-axis", `${type}, 1e6`);
     assert.deepEqual(describe(one(type, { scales: { y: { ticks: { count: () => 5 } } } })), INVALID, type);
     assert.deepEqual(describe(one(type, { scales: { y: { ticks: { count: 1000 } } } })), describe(one(type)), type);
   }
@@ -375,7 +418,12 @@ test("a tick callback or format is refused only beside a min or max, because onl
     assert.deepEqual(describe(one(type, { scales: { y: { max: 100, ticks: { callback } } } })), INVALID, `${type}, one end`);
     assert.deepEqual(describe(one(type, { scales: { y: { min: 0, ticks: { format: { style: "percent" } } } } })), INVALID, `${type}, a format`);
     assert.deepEqual(describe(one(type, { scales: { y: { ticks: { callback } } } })), describe(one(type)), `${type}, no end set`);
-    assert.deepEqual(describe(one(type, { scales: { y: { min: 0, max: 100 }, x: { ticks: { callback } } } })), describe(one(type, { scales: { y: { min: 0, max: 100 } } })), `${type}, a callback on the other axis`);
+    // CD-121: a callback on the category axis is refused, end or no end (owner ruling 4, register 407; CD-120a A12).
+    assert.deepEqual(describe(one(type, { scales: { y: { min: 0, max: 100 }, x: { ticks: { callback } } } })), INVALID, `${type}, a callback on the category axis`);
+    assert.deepEqual(describe(one(type, { scales: { x: { ticks: { callback } } } })), INVALID, `${type}, a category-axis callback alone`);
+    assert.equal(describe(one(type, { scales: { xNames: { axis: "x", ticks: { callback } } } })).supported, false, `${type}, a category-axis callback on a scale named otherwise`);
+    assert.deepEqual(describe(one(type, { indexAxis: "y", scales: { x: { ticks: { callback } } } })).supported, true, `${type}, horizontal: x is the value axis`);
+    assert.deepEqual(describe(one(type, { indexAxis: "y", scales: { y: { ticks: { callback } } } })), INVALID, `${type}, horizontal: y is the category axis`);
   }
   assert.match(describe(one("bar", { scales: { y: { min: 0, max: 100 } } })).detailed, /the y-axis runs from 0 to 100/);
 });
@@ -384,30 +432,35 @@ test("a tick callback or format is refused only beside a min or max, because onl
 // a series drawn with nothing, or below a floor (rulings 1 and 4; F10)
 // ---------------------------------------------------------------------
 
-test("a bar series drawn with nothing is refused (F10)", () => {
+test("a bar series drawn with nothing is described, with a warning that the picture does not show it (F10; register 492)", () => {
   const unseen = {
     "a clear fill": { backgroundColor: CLEAR },
     "the word transparent": { backgroundColor: "transparent" },
-    "a fill at 0.19": { backgroundColor: "rgba(0,0,200,0.19)" },
+    "a fill at 0.04": { backgroundColor: "rgba(0,0,200,0.04)" },
     "a clear fill and a clear border": { backgroundColor: CLEAR, borderWidth: 3, borderColor: CLEAR },
-    "a clear fill and a border of half a pixel": { backgroundColor: CLEAR, borderWidth: 0.5 },
-    "one bar of three clear": { backgroundColor: ["red", CLEAR, "blue"] },
     "a thickness of 0": { barThickness: 0 },
-    "a thickness of half a pixel": { barThickness: 0.5 },
     "a largest thickness of 0": { maxBarThickness: 0 },
     "a bar percentage of 0": { barPercentage: 0 },
     "a category percentage of 0": { categoryPercentage: 0 },
-    "a thickness from a function": { barThickness: () => 10 },
   };
-  for (const [name, extraB] of Object.entries(unseen)) assert.deepEqual(describe(two("bar", extraB)), INVALID, name);
-  assert.deepEqual(describe(two("bar", {}, { elements: { bar: { backgroundColor: CLEAR } } }, { backgroundColor: undefined })), INVALID, "options.elements.bar");
+  const plain = describe(two("bar"));
+  for (const [name, extraB] of Object.entries(unseen)) describedWith(two("bar", extraB), plain, ["series-not-seen:1"], name);
+  // One hidden bar does not hide the series: the other two are plain.
+  describedWith(two("bar", { backgroundColor: ["red", CLEAR, "blue"] }), plain, ["marks-not-seen:1"], "one bar of three clear");
+  describedWith(two("bar", {}, { elements: { bar: { backgroundColor: CLEAR } } }, { backgroundColor: undefined }), plain, ["series-not-seen:0"], "options.elements.bar");
+  // A thickness from a function cannot be read: described with no warning (CD-164-2, register 494; barsOverlap used to refuse it, CD-120a A10).
+  assert.deepEqual(describe(two("bar", { barThickness: () => 10 })), plain, "a thickness from a function");
 });
 
 test("a bar series at the floors is described", () => {
   const plain = describe(two("bar"));
   const seen = {
-    "a fill at 0.2": { backgroundColor: "rgba(0,0,200,0.2)" },
+    "a fill at 0.05": { backgroundColor: "rgba(0,0,200,0.05)" },
     "a clear fill and a border of one pixel": { backgroundColor: CLEAR, borderWidth: 1 },
+    // CD-166 (ruling 498-1; CD-165 T5): a width is absent only at 0, so a border or a bar a little under a pixel is drawn, thin (it was "not drawn" under 1).
+    "a clear fill and a border of half a pixel": { backgroundColor: CLEAR, borderWidth: 0.5 },
+    "a thickness of half a pixel": { barThickness: 0.5 },
+    "a thickness of 0.9": { barThickness: 0.9 },
     "a thickness of one pixel": { barThickness: 1 },
     "a flex thickness": { barThickness: "flex" },
     "a fill for each bar": { backgroundColor: ["red", "green", "blue"] },
@@ -415,25 +468,27 @@ test("a bar series at the floors is described", () => {
   for (const [name, extraB] of Object.entries(seen)) assert.deepEqual(describe(two("bar", extraB)), plain, name);
 });
 
-test("a line series drawn with nothing is refused (F10)", () => {
+test("a line series drawn with nothing is described, with a warning that the picture does not show it (F10; register 492)", () => {
   const unseen = {
     "no line and no points": { showLine: false, pointRadius: 0 },
     "a clear line and no points": { borderColor: CLEAR, pointRadius: 0 },
     "a line of width 0 and no points": { borderWidth: 0, pointRadius: 0 },
-    "a line of half a pixel and no points": { borderWidth: 0.5, pointRadius: 0 },
-    "a line at 0.1 and no points": { borderColor: "rgba(0,0,0,0.1)", pointRadius: 0 },
+    "a line at 0.04 and no points": { borderColor: "rgba(0,0,0,0.04)", pointRadius: 0 },
     "every colour clear": { borderColor: CLEAR, backgroundColor: CLEAR, pointBorderColor: CLEAR, pointBackgroundColor: CLEAR },
     "no line and points of half a pixel": { showLine: false, pointRadius: 0.5 },
     "no line and pointStyle false": { showLine: false, pointStyle: false },
-    "no line and one point of three with no radius": { showLine: false, pointRadius: [3, 0, 3] },
     "no line and a clear point with no border": { showLine: false, pointBackgroundColor: CLEAR, pointBorderWidth: 0 },
-    "no line and a radius from a function": { showLine: false, pointRadius: () => 3 },
   };
-  for (const [name, extraB] of Object.entries(unseen)) assert.deepEqual(describe(two("line", extraB)), INVALID, name);
-  assert.deepEqual(describe(two("line", {}, { datasets: { line: { showLine: false } }, elements: { point: { radius: 0 } } })), INVALID, "options");
+  const plain = describe(two("line"));
+  for (const [name, extraB] of Object.entries(unseen)) describedWith(two("line", extraB), plain, ["series-not-seen:1"], name);
+  // One hidden point does not hide the series.
+  describedWith(two("line", { showLine: false, pointRadius: [3, 0, 3] }), plain, ["marks-not-seen:1"], "no line and one point of three with no radius");
+  describedWith(two("line", {}, { datasets: { line: { showLine: false } }, elements: { point: { radius: 0 } } }), plain, ["series-not-seen:0", "series-not-seen:1"], "options");
+  // A radius from a function cannot be read: nothing is known about the picture, so there is no warning.
+  assert.deepEqual(describe(two("line", { showLine: false, pointRadius: () => 3 })), plain, "no line and a radius from a function");
   // One value has no line to draw, so its point is all there is.
   const single = (extra) => ({ type: "line", data: { labels: ["Mon"], datasets: [{ label: "Sales", data: [3], ...extra }] } });
-  assert.deepEqual(describe(single({ pointRadius: 0 })), INVALID);
+  describedWith(single({ pointRadius: 0 }), describe(single({})), ["series-not-seen:0"], "one value and no point");
   assert.equal(describe(single({})).supported, true);
 });
 
@@ -444,20 +499,30 @@ test("a line series with its line or its points in the picture is described", ()
     "the line off alone": { showLine: false },
     "no line and points of one pixel": { showLine: false, pointRadius: 1 },
     "a line of one pixel and no points": { borderWidth: 1, pointRadius: 0 },
-    "a line at 0.2 and no points": { borderColor: "rgba(0,0,200,0.2)", pointRadius: 0 },
+    "a line at 0.05 and no points": { borderColor: "rgba(0,0,200,0.05)", pointRadius: 0 },
+    // CD-166 (ruling 498-1; CD-165 T5): a line is absent only at a width of 0, so one a little under a pixel is drawn, thin.
+    "a line of half a pixel and no points": { borderWidth: 0.5, pointRadius: 0 },
+    "a line of 0.99 and no points": { borderWidth: 0.99, pointRadius: 0 },
+    // CD-166 (CD-165 T8(a)): a filled area at or over the opacity floor shows the series, whatever its line and points do.
+    "a clear line, no points and an area at 0.5": { borderColor: CLEAR, pointRadius: 0, fill: true, backgroundColor: "rgba(0,0,200,0.5)" },
+    "no line, no points and an area at 0.05": { showLine: false, pointRadius: 0, fill: "origin", backgroundColor: "rgba(0,0,200,0.05)" },
     "no line and a clear point with a border": { showLine: false, pointBackgroundColor: CLEAR, pointBorderWidth: 1 },
   };
   for (const [name, extraB] of Object.entries(seen)) assert.deepEqual(describe(two("line", extraB)), plain, name);
 });
 
-test("a series left in Chart.js's own 10 per cent black is below the opacity floor, and is refused", () => {
+test("a series left in Chart.js's own 10 per cent black shows, pale as it is, and carries no warning", () => {
   // The colours plugin gives every series a palette colour unless it is off or a colour is set somewhere it looks.
   const plain = (type, extraB, options) => ({ type, data: { labels: DAYS.slice(), datasets: [{ label: "A", data: [1, 2, 1.5] }, { label: "B", data: [3, 4, 3.5], ...extraB }] }, ...(options ? { options } : {}) });
   for (const type of ["bar", "line"]) {
     assert.equal(describe(plain(type, {})).supported, true, `${type}, the palette`);
-    assert.deepEqual(describe(plain(type, {}, { plugins: { colors: { enabled: false } } })), INVALID, `${type}, the plugin off`);
-    assert.deepEqual(describe(plain(type, {}, { plugins: false })), INVALID, `${type}, every plugin off`);
-    assert.deepEqual(describe(plain(type, { backgroundColor: "rgb(0,0,200)", borderColor: "rgb(0,0,200)" })), INVALID, `${type}, a colour on B alone`);
+    const palette = describe(plain(type, {}));
+    assert.equal(describe(plain(type, {}, { plugins: { colors: { enabled: false } } })).warnings?.some((w) => w.kind === "series-not-seen") ?? false, false, `${type}, the plugin off`);
+    assert.equal(describe(plain(type, {}, { plugins: false })).warnings?.some((w) => w.kind === "series-not-seen") ?? false, false, `${type}, every plugin off`);
+    assert.equal(describe(plain(type, { backgroundColor: "rgb(0,0,200)", borderColor: "rgb(0,0,200)" })).warnings?.some((w) => w.kind === "series-not-seen") ?? false, false, `${type}, a colour on B alone`);
+    // Under 0.05 a mark is not seen.
+    const faint = { backgroundColor: "rgba(0,0,0,0.04)", borderColor: "rgba(0,0,0,0.04)" };
+    describedWith(plain(type, faint), palette, ["series-not-seen:1"], `${type}, B at 0.04`);
   }
 });
 
@@ -471,16 +536,31 @@ test("a colour set where the colours plugin does not look is painted over by the
 // bars drawn on top of each other (ruling 4; F11)
 // ---------------------------------------------------------------------
 
-test("a bar series behind another that is at least as wide is refused (F11)", () => {
+test("a bar series behind another that is at least as wide is described, with a warning that names both (F11; register 492)", () => {
   const ungrouped = { datasets: { bar: { grouped: false } } };
-  assert.deepEqual(describe(two("bar", {}, ungrouped)), INVALID, "the same width");
-  assert.deepEqual(describe(two("bar", {}, { grouped: false })), INVALID, "options.grouped");
-  assert.deepEqual(describe(two("bar", { barPercentage: 0.5 }, ungrouped)), INVALID, "the one behind is narrower");
-  assert.deepEqual(describe(two("bar", { order: 0 }, ungrouped, { order: 1 })), INVALID, "B drawn on top by its order, the same width");
-  assert.deepEqual(describe(two("bar", { grouped: false })), INVALID, "B alone not grouped: A takes the whole category");
-  assert.deepEqual(describe(two("bar", {}, undefined, { grouped: false })), INVALID, "A alone not grouped");
-  assert.deepEqual(describe(two("bar", { barThickness: 10 }, ungrouped, { barThickness: 20 })), INVALID, "in pixels");
-  assert.deepEqual(describe(two("bar", { barThickness: 10 }, ungrouped)), INVALID, "one in pixels and one in shares cannot be compared");
+  const plain = describe(two("bar"));
+  // B's bars (3, 4, 3.5) are taller than A's (1, 2, 1.5), so B shows above A: "behind", not "in the same place".
+  describedWith(two("bar", {}, ungrouped), plain, ["bars-behind:1"], "the same width");
+  describedWith(two("bar", {}, { grouped: false }), plain, ["bars-behind:1"], "options.grouped");
+  describedWith(two("bar", { barPercentage: 0.5 }, ungrouped), plain, ["bars-behind:1"], "the one behind is narrower");
+  // A is behind B here and its bars are never taller, at the same place and width: no part of A shows. A top fill at or over COVER_OPACITY
+  // used to be refused by seriesUnderAnother (CD-122a B2, B3); since CD-164-2 (register 494) it is described, and told once, as the same place.
+  // CD-166 (ruling 498-1; CD-165 T9): "hides ... behind" only where every front bar is solid. Half opaque in front, the bars behind show through (purple),
+  // so there is no warning: not "bars-behind" either, which is for bars that are TALLER than the ones in front.
+  const half = "rgba(0,0,200,0.5)";
+  const frontHalf = describe(two("bar", { order: 0, backgroundColor: half, borderColor: half }, ungrouped, { order: 1 }));
+  assert.equal(frontHalf.supported, true, "B drawn on top by its order, the same width, half opaque: described");
+  assert.equal(frontHalf.warnings, undefined, "half opaque in front: no warning");
+  assert.deepEqual(frontHalf.dataOnly, undefined);
+  assert.deepEqual({ short: frontHalf.short, shortHTML: frontHalf.shortHTML, detailed: frontHalf.detailed }, dataWordsOf(plain), "half opaque in front: its data words are the plain chart's");
+  describedWith(two("bar", { order: 0 }, ungrouped, { order: 1 }), plain, ["series-same-place:0"], "B drawn on top and opaque: told once, as the same place");
+  describedWith(two("bar", { grouped: false }), plain, ["bars-behind:1"], "B alone not grouped: A takes the whole category");
+  describedWith(two("bar", {}, undefined, { grouped: false }), plain, ["bars-behind:1"], "A alone not grouped");
+  describedWith(two("bar", { barThickness: 10 }, ungrouped, { barThickness: 20 }), plain, ["bars-behind:1"], "in pixels");
+  // One in pixels and one in shares cannot be compared: nothing is known about the picture, so there is no warning.
+  assert.deepEqual(describe(two("bar", { barThickness: 10 }, ungrouped)), plain, "one in pixels and one in shares cannot be compared");
+  const behind = describe(two("bar", {}, ungrouped));
+  assert.equal(behind.warnings[0].sentence, 'The picture draws the bars of "B" behind the bars of "A".');
 });
 
 test("a bar series behind a narrower one shows at its sides, and is described", () => {
@@ -513,37 +593,49 @@ test("a pie whose values are all zero is refused: Chart.js draws no segment (rul
   assert.equal(describe(one("pie", undefined, {}, [0, 0, 1])).supported, true);
 });
 
-test("a pie of one colour with no border between its segments is refused (ruling 7)", () => {
+test("a pie of one colour is described, with one same-colour warning for the group (ruling 7; register 492; CD-164-2, register 494)", () => {
   const flat = {
     "one fill, border 0": { backgroundColor: "rgb(200,0,0)", borderWidth: 0 },
     "one fill, a border of that colour": { backgroundColor: "rgb(200,0,0)", borderColor: "RGB(200, 0, 0)" },
     "one fill in a list, border 0": { backgroundColor: ["red", "red", "red"], borderWidth: 0 },
     "one fill, a border of half a pixel": { backgroundColor: "rgb(200,0,0)", borderWidth: 0.5 },
-  };
-  for (const [name, extra] of Object.entries(flat)) assert.deepEqual(describe(one("pie", undefined, extra)), INVALID, name);
-  assert.deepEqual(describe(one("pie", { elements: { arc: { backgroundColor: "rgb(200,0,0)", borderWidth: 0 } } })), INVALID, "options.elements.arc");
-  const plain = describe(one("pie"));
-  const told = {
     "one fill, Chart.js's own white border": { backgroundColor: "rgb(200,0,0)" },
-    "two fills, border 0": { backgroundColor: ["red", "red", "blue"], borderWidth: 0 },
-    "the palette, border 0": { borderWidth: 0 },
   };
-  for (const [name, extra] of Object.entries(told)) assert.deepEqual(describe(one("pie", undefined, extra)), plain, name);
+  const plain = describe(one("pie"));
+  const EVERY = "The picture draws every segment in the same colour.";
+  // Every segment in one colour is said once, as that, and not pair by pair.
+  for (const [name, extra] of Object.entries(flat)) {
+    describedWith(one("pie", undefined, extra), plain, ["same-colour:0"], name);
+    assert.equal(describe(one("pie", undefined, extra)).warnings[0].sentence, EVERY, `${name}: one sentence`);
+  }
+  describedWith(one("pie", { elements: { arc: { backgroundColor: "rgb(200,0,0)", borderWidth: 0 } } }), plain, ["same-colour:0"], "options.elements.arc");
+  // Two of three in one colour: one sentence naming the two.
+  describedWith(one("pie", undefined, { backgroundColor: ["red", "red", "blue"], borderWidth: 0 }), plain, ["same-colour:0"], "two fills, border 0");
+  assert.equal(describe(one("pie", undefined, { backgroundColor: ["red", "red", "blue"], borderWidth: 0 })).warnings[0].sentence, 'The picture draws "Mon" and "Tue" in the same colour.');
+  // The palette gives each segment its own colour: nothing to tell.
+  assert.deepEqual(describe(one("pie", undefined, { borderWidth: 0 })), plain, "the palette, border 0");
   // One segment has nothing to be told apart from.
-  assert.equal(describe({ type: "pie", data: { labels: ["Mon"], datasets: [{ data: [3], backgroundColor: "red", borderWidth: 0 }] } }).supported, true);
+  assert.equal(describe({ type: "pie", data: { labels: ["Mon"], datasets: [{ data: [3], backgroundColor: "red", borderWidth: 0 }] } }).warnings, undefined);
 });
 
-test("a pie segment drawn with nothing is refused (ruling 1)", () => {
-  assert.deepEqual(describe(one("pie", undefined, { backgroundColor: CLEAR, borderWidth: 0 })), INVALID);
-  assert.deepEqual(describe(one("pie", undefined, { backgroundColor: ["red", CLEAR, "blue"], borderWidth: 0 })), INVALID);
-  assert.deepEqual(describe(one("pie", undefined, { backgroundColor: ["rgba(200,0,0,0.1)", "rgba(0,200,0,0.1)", "rgba(0,0,200,0.1)"], borderWidth: 0 })), INVALID);
-  assert.deepEqual(describe(one("pie", undefined, { backgroundColor: ["red", "green", CLEAR], borderColor: CLEAR })), INVALID);
-  assert.deepEqual(describe(one("pie", undefined, { backgroundColor: ["red", "green", "blue"], borderWidth: () => 2 })), INVALID);
-  assert.deepEqual(describe(one("pie", undefined, { backgroundColor: ["red", CLEAR, "blue"], borderColor: "black" })), describe(one("pie")), "a clear segment with a border is still outlined");
+test("a pie segment drawn with nothing is described, with a warning for each such segment (ruling 1; register 492)", () => {
+  const plain = describe(one("pie"));
+  describedWith(one("pie", undefined, { backgroundColor: CLEAR, borderWidth: 0 }), plain, ["segment-not-seen:0", "segment-not-seen:1", "segment-not-seen:2"], "every segment clear");
+  describedWith(one("pie", undefined, { backgroundColor: ["red", CLEAR, "blue"], borderWidth: 0 }), plain, ["segment-not-seen:1"], "one segment clear");
+  describedWith(one("pie", undefined, { backgroundColor: ["rgba(200,0,0,0.04)", "rgba(0,200,0,0.04)", "rgba(0,0,200,0.04)"], borderWidth: 0 }), plain, ["segment-not-seen:0", "segment-not-seen:1", "segment-not-seen:2"], "every segment at 0.04");
+  describedWith(one("pie", undefined, { backgroundColor: ["red", "green", CLEAR], borderColor: CLEAR }), plain, ["segment-not-seen:2"], "the last segment clear");
+  // CD-118: the doughnut draft's option rules run before this one for every pie, and refuse a border width from a function first.
+  assert.deepEqual(describe(one("pie", undefined, { backgroundColor: ["red", "green", "blue"], borderWidth: () => 2 })), { supported: false, reason: "unsupported-pie-option" });
+  // CD-121: a segment with a clear fill and a visible border is an outline: described, with the warning (owner ruling 1, register 405).
+  describedWith(one("pie", undefined, { backgroundColor: ["red", CLEAR, "blue"], borderColor: "black" }), plain, ["segment-not-seen:1"], "a clear segment with a border");
+  const ring = describe(one("doughnut", undefined, { backgroundColor: ["red", CLEAR, "blue"], borderColor: "black" }));
+  assert.deepEqual(told(ring), ["segment-not-seen:1"], "a doughnut too");
 });
 
 test("a pie's cutout or circumference is read from every place Chart.js reads it", () => {
-  const ring = { supported: false, reason: "unsupported-type-doughnut" };
+  // CD-118: with the doughnut draft ported, a pie whose cutout draws a ring is described as the doughnut it draws, not refused.
+  const ring = describe(one("pie", { cutout: "50%" }));
+  assert.match(ring.short, /^A doughnut chart/);
   const part = { supported: false, reason: "partial-circle" };
   assert.deepEqual(describe(one("pie", { datasets: { pie: { cutout: "50%" } } })), ring);
   assert.deepEqual(describe(one("pie", undefined, { datasets: { pie: { cutout: "50%" } } })), ring);

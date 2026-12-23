@@ -161,5 +161,6 @@ test("the rules read dataset and element options through readOption: the front d
   const dir = new URL("../src/", import.meta.url);
   const names = (name) => /\bread(?:Plain)?Option\b/.test(readFileSync(new URL(name, dir), "utf8"));
   const callers = readdirSync(dir).filter((name) => name.endsWith(".js") && name !== "chartjs-read.js" && names(name));
-  assert.deepEqual(callers.sort(), ["chartjs-cartesian.js", "chartjs-proportion.js", "chartjs.js"]);
+  // CD-118: the radar and scatter rules (chartjs-radial.js, chartjs-points.js) joined the list when their drafts were moved onto the shared reader.
+  assert.deepEqual(callers.sort(), ["chartjs-cartesian.js", "chartjs-points.js", "chartjs-proportion.js", "chartjs-radial.js", "chartjs.js"]);
 });
