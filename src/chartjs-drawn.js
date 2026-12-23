@@ -108,7 +108,7 @@
   // are the reasons only this call gives.
   const LIBRARY_FILE_MISSING = "builder-error";
 
-  /** The Chart.js release this call was proven on. Another release may lay a chart out differently: re-run the proof. */
+  /** The Chart.js release this call was proven on. Another may lay a chart out differently: test/drawn/run-drawn.mjs checks this one only. */
   const PROVEN_CHART_JS = "4.5.1";
 
   /**
@@ -1709,7 +1709,7 @@
   // ---------------------------------------------------------------------
 
   /**
-   * What describeChart decides, with the reasons: for tests and for the proof. `verdict` is what describeChart returns.
+   * What describeChart decides, with the reasons: for the drawn tests (test/drawn/run-drawn.mjs). `verdict` is what describeChart returns.
    * @param {Object} chart - A Chart.js chart
    * @returns {{verdict: Object, notDrawn: (string|null), differences: string[], overrides: Object}}
    */

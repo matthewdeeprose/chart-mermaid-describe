@@ -299,7 +299,7 @@
   /**
    * Do grouped bars reach into the next category (`barPercentage: 20` drew one block, so no day could be told from the next)?
    * Read in shares of a category from barPlace: a bar wider than its category's half each side. Two bars of one category that overlap are
-   * not refused here: what shows of the one behind is seriesUnderAnother's to judge (at `barPercentage:
+   * not refused here: what shows of the one behind is for seriesUnderOthers to judge (at `barPercentage:
    * 3` the blue still shows). A thickness in pixels depends on the canvas and is left to the drawn call.
    * @throws {Object} CANNOT_READ for a value from a function
    */

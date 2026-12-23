@@ -25,7 +25,7 @@ With no Chart.js and no Mermaid, pass your own data to one of the four chart bui
 - The library has no build step. The chart files need nothing else. The Mermaid modules need Mermaid on the page, because they read the diagram Mermaid has drawn.
 - **Status.** Version 0.1. The wording is settled enough to test against. For the four chart kinds, the tests pin it. For the Mermaid diagram types, 1,540 reference pairs record it, and `npm test` does not run them. Expect it to change as more people read the descriptions. Tell us what helps by opening an issue at [github.com/matthewdeeprose/chart-mermaid-describe/issues](https://github.com/matthewdeeprose/chart-mermaid-describe/issues).
 
-Read [docs/STANDARD.md](docs/STANDARD.md) to see every wording rule for the three chart kinds: pie, radar, and bar and line. A Mermaid pie, radar or xychart follows the same rules. Scatter charts have no section there yet. The 25 Mermaid diagram types have no page like it yet. Their known limits are in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
+Read [docs/STANDARD.md](docs/STANDARD.md) to see the wording rules for the four chart kinds (pie, radar, bar and line, and scatter) and the sentences added when a picture hides something. A Mermaid pie, radar or xychart follows the same rules. The 25 Mermaid diagram types have no page like it yet. Their known limits are in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
 
 ## What it does not do
 
