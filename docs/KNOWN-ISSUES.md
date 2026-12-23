@@ -20,7 +20,15 @@ Three terms help:
 
 ### Cases an ordinary chart can meet
 
-Ordinary decimal values, or a reversed index scale, are enough to meet these.
+Ordinary decimal values, a reversed index scale, or two curved solid areas are enough to meet these.
+
+#### Two curved solid areas with the back one hidden get no warning
+
+**What you see.** A line chart fills the area under two curved lines with solid colour. The area drawn on top covers the other one, apart from a dot at each edge of the plot. Neither call says so.
+
+**Example.** `{ type: "line", data: { labels: ["Mon", "Tue", "Wed", "Thu", "Fri"], datasets: [{ label: "Enrolled", data: [30, 32, 35, 33, 36], fill: true, borderColor: "#1f77b4", backgroundColor: "#1f77b4", tension: 0.4 }, { label: "Completed", data: [20, 31, 22, 32, 30], fill: true, borderColor: "#ff7f0e", backgroundColor: "#ff7f0e", tension: 0.4 }] } }`. The picture shows "Enrolled" only, and two orange half-dots for "Completed". Both calls read "A line chart over five days. The "Enrolled" series shows the highest overall values." and give no warning. The words still give every value of both series.
+
+**Why it stays.** `describe(config)` does not work out where a curve runs, so it says nothing about curved areas. We have not found a safe way for `describeChart` to say it either. A see-through fill (`backgroundColor` with some transparency) shows both series.
 
 #### A reversed index scale is described in the order of the data
 
@@ -166,6 +174,86 @@ Only an array that has lost or replaced its `map` method triggers these. Ordinar
 
 **Why it stays.** Few people set `stacked` on the singular spelling. A refusal means following the way Chart.js falls back to `options.scale`, as the two entries above describe. We have not added it.
 
+### What the picture warnings can miss, or say wrongly
+
+These need an unusual chart. They are about the warnings that say what a picture does not show (see the [README](../README.md#when-a-series-is-told-does-not-show)). The data words stay complete and true in every one.
+
+In the examples, `describe(config)` reads the config, and `describeChart(chart)` reads the chart after Chart.js has drawn it. We ran each at screen ratios of 1, 1.25, 1.5 and 2, on a chart 600 by 400 pixels.
+
+#### Two scatter series on exactly the same points may be told only at some screen ratios
+
+**What you see.** One series hides the other completely. `describeChart` says so at screen ratios 1.25, 1.5 and 2, but not at 1. `describe(config)` never says so.
+
+**Example.** `{ type: "scatter", data: { datasets: [{ label: "Girls", data, backgroundColor: "#1f77b4" }, { label: "Boys", data, backgroundColor: "#ff7f0e" }] } }`, where `data` is the points `{ x: i + 1, y }` for `y` in `[3, 4, 5, 6, 3, 4, 5, 6]` (give each series its own copy). The picture shows blue dots only. At ratio 1 there is no warning. At 1.25 and above, `describeChart` says "The picture does not show "Boys"."
+
+**Why it stays.** The check reads the hidden point at the outer edge of its border, where the front point's faint border lets it through at some ratios.
+
+#### Two lines in one colour are not told as the same colour when only one has dots
+
+**What you see.** Two red lines, one with point markers and one without, can be hard to tell apart. Neither call says they share a colour.
+
+**Example.** `{ type: "line", data: { labels: ["Mon", "Tue", "Wed", "Thu", "Fri"], datasets: [{ label: "Girls", data: [12, 19, 7, 15, 10], borderColor: "red", backgroundColor: "red" }, { label: "Boys", data: [8, 11, 14, 9, 16], borderColor: "red", backgroundColor: "red", pointRadius: 0 }] } }`. There is no warning.
+
+**Why it stays.** Two series are called the same colour only when they draw the same parts. A line with dots and a line without do not.
+
+#### Radar keys that differ in border width are told as the same
+
+**What you see.** Two radar series in one colour have different border widths. Their legend keys differ in width too. `describeChart` still says the keys look the same.
+
+**Example.** Two radar series, "Car" and "Van", with the same `data: [80, 60, 70, 50, 40]`, `borderColor: "rgb(0, 0, 220)"` and `backgroundColor: "rgba(0, 0, 255, 0.4)"`. "Car" has `borderWidth: 6` and `pointRadius: 6`, "Van" has `borderWidth: 2` and `pointRadius: 2`. `describeChart` says "The picture's legend gives the series keys that look the same, so it does not show which is which. The picture does not show "Van"." The second sentence is true. The first is not: one key has a thick border and one a thin border.
+
+**Why it stays.** The legend check does not compare border widths. Two series that differ only in this are hard to tell apart in the chart itself.
+
+#### A radar under a very wide white grid gets no warning
+
+**What you see.** A grid drawn over the series, wide and white, hides nearly all of them. Neither call says so.
+
+**Example.** A radar chart with two series of `[7, 5, 8, 6, 9]` and `[6, 8, 5, 7, 6]` and `options: { scales: { r: { grid: { z: 1, color: "#fff", lineWidth: 20 } } } }`. Only a few marks near the centre show. There is no warning.
+
+**Why it stays.** It needs a grid set to draw over the data, very wide, in the background colour.
+
+#### A pie with a `weight` of -1 gets two different answers
+
+**What you see.** `describe(config)` describes it and says the picture does not show the pie. `describeChart` refuses it.
+
+**Example.** `{ type: "pie", data: { labels: ["A", "B", "C"], datasets: [{ label: "S", data: [4, 1, 1], weight: -1 }] } }`. `describe(config)` ends "The picture does not show the pie." `describeChart` returns `supported: false` with the reason `drawn-differs`.
+
+**Why it stays.** A `weight` below 0 is a mistake in the chart's own settings, and neither answer says anything untrue.
+
+#### Several see-through series on the same spots are told as not shown
+
+**What you see.** Three series with see-through points sit on the same spots as a fourth, and are drawn over it. `describeChart` says the picture does not show each of the three, although their colour can be seen mixed into the dots.
+
+**Example.** A scatter chart with ten points at `{ x: 1..10, y: 5 }` in four series, each with `pointRadius: 3` and `pointBorderWidth: 0`: "Boys", "Men" and "Dogs" in `rgba(220, 0, 0, 0.45)`, then "Girls" in `rgb(0, 0, 220)`. `describeChart` says "The picture does not show "Boys". The picture does not show "Men". The picture does not show "Dogs"." `describe(config)` says only that the three share a colour.
+
+**Why it stays.** The check leaves one series out at a time. With the other two still there, the picture changes very little, so each is judged not to show.
+
+#### An inner see-through radar area can be told as not shown
+
+**What you see.** Radar areas sit inside one another, all see-through. `describeChart` can say the picture does not show the inner one, although it can be seen.
+
+**Example.** Three radar series "S1", "S2" and "S3" on seven axes, with every value 90, 65 and 40, `borderWidth: 1`, `pointRadius: 0`, fills at 0.5 opacity in blue, orange and green, and `options: { scales: { r: { min: 0, max: 100 } } }`. `describeChart` says "The picture does not show "S3"." The inner green area is visible.
+
+**Why it stays.** The check measures how much a series changes the picture, and an area seen through two others falls under its threshold. We have not changed the threshold.
+
+#### A radar area under a nearly solid one is told as not shown
+
+**What you see.** A nearly solid radar area is drawn over a smaller one. `describeChart` says the picture does not show the small one, although its shape shows as a darker patch.
+
+**Example.** Five axes and `options: { scales: { r: { min: 0, max: 100 } } }`. "Big" has every value 90, `borderColor: "rgb(220, 0, 0)"` and `backgroundColor: "rgba(220, 0, 0, 0.9)"`. "Small" has every value 50, `borderColor: "rgb(0, 0, 0)"`, `backgroundColor: "rgba(0, 0, 0, 0.9)"` and `pointRadius: 0`. `describeChart` says "The picture does not show "Small"."
+
+**Why it stays.** The same threshold as above.
+
+### Scatter charts
+
+#### A series with `type: "line"` on a scatter chart is refused
+
+**What you see.** A scatter chart that draws its line of best fit as a `line` series gets no description.
+
+**Example.** `{ type: "scatter", data: { datasets: [{ label: "Students", data: [{ x: 1, y: 2 }, { x: 2, y: 4 }, { x: 3, y: 5 }] }, { type: "line", label: "Best fit", data: [{ x: 1, y: 2 }, { x: 3, y: 5 }] }] } }`. Both calls refuse it with the reason `unsupported-series-type`. Give the best-fit series `showLine: true` instead of `type: "line"` (and `pointRadius: 0` to hide its points), and both calls describe it.
+
+**Why it stays.** `showLine` draws the same line, so there is a simple way to write the chart that works.
+
 ## Known issues in the Mermaid descriptions
 
 We compared each description with the picture Mermaid draws, type by type, and fixed every sentence we found to be false on an ordinary diagram. The limits below remain. Some of them can mislead. Two labels help you read them:
@@ -187,6 +275,16 @@ We compared each description with the picture Mermaid draws, type by type, and f
 - An `accTitle:` line replaces the short description on every type that accepts it. On kanban, ishikawa and mindmap diagrams, Mermaid also draws that line as a column or a node, so the detailed description counts it as one.
 - When a drawn diagram's describer fails, the fallback message suggests `accTitle` and `accDescr`. On block and venn diagrams these are parse errors, and on kanban, ishikawa and mindmap diagrams Mermaid draws them as nodes or columns. Rare: only a diagram that draws but whose describer fails reaches this message.
 - The tests ran on a standalone page that loads only the public files. Parts of the full toolkit, such as theming, full screen and the copy and download buttons, were not tested there.
+
+### XY chart
+
+#### On Mermaid older than 11.17.2, an `accDescr { … }` block can stop the page responding
+
+**What you see.** An XY chart carries its description in the block form of `accDescr`. With an older Mermaid, asking for the description never returns, and the page stops responding. The library used to refuse such a diagram, and no longer does.
+
+**Example.** `xychart-beta`, then `accDescr {` on one line, `Sales rose each month.` on the next and `}` on a third, then `x-axis [jan, feb, mar]` and `bar [40, 60, 80]`. With Mermaid 11.6.0 there was no answer after 30 seconds. With Mermaid 11.17.2 the description arrived in under 100 milliseconds.
+
+**Why it stays.** The fault is in Mermaid, and 11.17.2 fixed it. Use Mermaid 11.17.2, or write the one-line form, `accDescr: Sales rose each month.`, which answers on both.
 
 ### Flowchart
 

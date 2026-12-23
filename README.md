@@ -631,6 +631,7 @@ Most known issues in the chart descriptions need an unusual chart. These are the
 - A category axis set to run backwards (`reverse: true`) is described in the order of the data, not the order drawn.
 - A rounded average can sit beside a percentage worked from the exact average, so the two can look as if they disagree.
 - A median can print with one more decimal than the rounding rule needs.
+- Two curved solid areas, with the back one hidden, get no warning that it cannot be seen.
 
 The Mermaid descriptions have their own list, by diagram type. Rows marked "Rare" need an unusual diagram. Other rows can affect an ordinary diagram. For example:
 
