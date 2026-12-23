@@ -27,7 +27,7 @@ The library does not check how long a short description is. The builders keep it
 
 The pie rules live in `charts-pie.js`. The builder is `buildPieModel`. It also serves doughnut and polar-area charts.
 
-**The short description.** It opens "A pie chart", or "A doughnut chart" when the caller passes `{ chartWord: "doughnut" }` (`chartWordFrom`), adds the title if there is one, and says how many categories there are. The Chart.js reader picks the word from the picture, not the config's type (`chartWordOf` in `chartjs-proportion.js`): a ring is a doughnut and a whole disc is a pie, so a pie with a `cutout` of "50%" reads "A doughnut chart" and a doughnut with a `cutout` of 0 reads "A pie chart". A cutout in pixels, above 0 and below 5%, above 95%, or of 100% or more, is refused (`unsupported-type-doughnut`), and so is a ring thinner than 5% of the radius. The cutout is read from the dataset, its own `datasets.<type>` entry, `options.datasets.<type>` and `options`, once, and a getter is never run. An option that hides, cuts, moves or closes a segment (`rotation`, `radius`, `weight`, `spacing`, `offset`, `borderWidth`, `circular`, `clip`, `layout.padding`, a near-transparent `backgroundColor`) is refused (`unsupported-pie-option`); the README lists the values the words accept. The chart word is the only difference; "This doughnut chart" opens Chart Construction in the same way. Then it adds one sentence that names the largest segment. `largestSentence` writes that sentence. The detailed description reuses the same function, so the two cannot disagree.
+**The short description.** It opens "A pie chart", or "A doughnut chart" when the caller passes `{ chartWord: "doughnut" }` (`chartWordFrom`), adds the title if there is one, and says how many categories there are. The Chart.js reader picks the word from the picture, not the config's type (`chartWordOf` in `chartjs-proportion.js`): a ring is a doughnut and a whole disc is a pie, so a pie with a `cutout` of "50%" reads "A doughnut chart" and a doughnut with a `cutout` of 0 reads "A pie chart". A cutout in pixels, above 0 and below 5%, above 95%, or of 100% or more, is refused (`unsupported-type-doughnut`), and so is a ring thinner than 5% of the radius. The cutout is read from the dataset, its own `datasets.<type>` entry, `options.datasets.<type>` and `options`, once, and a getter is never run. An option that hides, cuts, moves or closes a segment does not in itself refuse the chart (`pieOptionsFor`). A `rotation`, `spacing`, `offset` or `borderWidth`, a `radius` of 10% or more and a `layout.padding` of 0 or more are described. Where the picture then loses something (a `weight` of 0, a `circular` of `false`, a `clip` that cuts into the pie, a fill under 0.05 opacity), the chart is still described, with a warning (see "When the picture hides something"). A value the words cannot trust is still refused (`unsupported-pie-option`), for example a `radius` under 10%, a `rotation` beyond a million degrees, or a negative `spacing` or `layout.padding`. The README lists the values the words accept. The chart word is the only difference; "This doughnut chart" opens Chart Construction in the same way. Then it adds one sentence that names the largest segment. `largestSentence` writes that sentence. The detailed description reuses the same function, so the two cannot disagree.
 
 **The detailed description.** It has these sections, in this order:
 
@@ -77,7 +77,7 @@ The radar rules live in `charts-radar.js`. The builder is `buildRadarModel`.
 
 **Values outside the scale.** When the author sets a scale, `clampedSentence` says how many values sit above the maximum or below the minimum, and where the picture draws them.
 
-**A radar read from a Chart.js config.** Chart.js works out a radar's scale and grid when it draws the chart, so a config does not hold them. Facts that carry `configForm` (made by `toRadarFacts` in `chartjs-radial.js`) take a different Overview. The axes sentence says "clockwise from the top" only when Chart.js draws the first axis at the top; a chart turned by `startAngle` reads "in clockwise order". The scale sentence (`buildConfigScaleSentence`) names only the ends the author set, and where each is drawn ("at the centre", "at the outer edge"), and says when the scale is reversed. No ring count is given, and the last paragraph names the legend alone (`buildConfigLegendSentence`). Every series is plotted. A value outside a set end is refused before the builder runs, because Chart.js draws it across the centre or outside the grid. `suggestedMin`, `suggestedMax` and `beginAtZero` are not set ends, and a scale the author did not set is not spoken of. A chart is also refused, before the builder runs, when its axis names are hidden or moved in any way (`pointLabels` off, null or not an object, text below 6 px or see-through, a callback, `centerPointLabels`), when a series draws no ink (no line and no points, wherever Chart.js reads the setting), when the legend's entries can be changed or cannot be read (a filter, `generateLabels`, text below 6 px or see-through) or would show no name for a series, when a scale hook could move an end, and when the values span more than Chart.js draws in place. The legend is "There is no legend." for every form Chart.js draws none (`legend: false` or `null`, `plugins: false`, a `display` of 0, null or ""). A series with no label in a chart with no legend reads "Unlabelled series 1", with no note that it is named in the code. Facts with no `configForm`, such as Mermaid's, take the rules above unchanged.
+**A radar read from a Chart.js config.** Chart.js works out a radar's scale and grid when it draws the chart, so a config does not hold them. Facts that carry `configForm` (made by `toRadarFacts` in `chartjs-radial.js`) take a different Overview. The axes sentence says "clockwise from the top" only when Chart.js draws the first axis at the top; a chart turned by `startAngle` reads "in clockwise order". The scale sentence (`buildConfigScaleSentence`) names only the ends the author set, and where each is drawn ("at the centre", "at the outer edge"), and says when the scale is reversed. No ring count is given, and the last paragraph names the legend alone (`buildConfigLegendSentence`). Every series is plotted. A value outside a set end is refused before the builder runs, because Chart.js draws it across the centre or outside the grid. `suggestedMin`, `suggestedMax` and `beginAtZero` are not set ends, and a scale the author did not set is not spoken of. A chart is also refused, before the builder runs, when its axis names would not be the ones the words give (`pointLabels` set to null, a `callback`, `centerPointLabels`; `namesState`), when the legend's entries can be changed or cannot be read (a filter, `generateLabels`, text below 6 px or see-through) or would show no name for a series, when a scale hook could move an end, and when the values span more than Chart.js draws in place (`setsSomethingTheWordsCannotMatch`). A chart whose axis names are only not drawn (the scale or its `pointLabels` turned off, text below 6 px or see-through), or with a series that draws no ink, is described, with a warning. The legend is "There is no legend." for every form Chart.js draws none (`legend: false` or `null`, `plugins: false`, a `display` of 0, null or ""). A series with no label in a chart with no legend reads "Unlabelled series 1", with no note that it is named in the code. Facts with no `configForm`, such as Mermaid's, take the rules above unchanged.
 
 **Comparison.** `buildPairSentence` compares two series. The earlier series is always the subject. It names each axis once, as higher, lower or equal. `comparisonItems` lists at most six pairs, which is the `MAX_LISTED_PAIRS` constant. Beyond six, one last item says how many pairs it left out, and points to the data table.
 
@@ -116,3 +116,81 @@ The xychart rules live in `charts-xychart.js`. The builder is `buildXychartModel
 **Repeated labels.** When two categories share a label, the table numbers every one of them, including the first, for example "Autumn (position 1)". `isDuplicatedLabel` finds them. A screen reader then gives each row a different name.
 
 **Rounding in the short form.** A value with more than four decimal places is rounded to two, but only in the short description (`formatAuthorValueForTier`). The detailed description and the table keep the author's exact number.
+
+## Scatter charts
+
+The scatter rules live in `charts-points.js`. The builder is `buildPointsModel`. The Chart.js reader for it is `chartjs-points.js`.
+
+**The short description.** One sentence: what the chart plots, from the axis titles the picture draws, and how many points and series it has, for example `A scatter chart plotting "Score" against "Hours", with four points in two series.` An axis that is logarithmic or reversed gets a sentence of its own, "The y-axis is logarithmic." `buildShortRuns` writes it.
+
+**The detailed description.** Three sections, in this order:
+
+1. Chart Construction: what each axis shows, the series, and which series have their points joined by a line (`buildConstructionBlocks`, `joinedRuns`).
+2. Key Facts: the lowest and highest x and y values, one item for each series when there are several, and the shared spots (`buildFactsBlocks`).
+3. Data Table: every point, numbered from 1 across the whole chart (`buildTableModel`).
+
+**No relationship is claimed.** No sentence says how the x and y values relate. `buildPointsModel` holds to this.
+
+**Names.** A series with no name is "unlabelled series 2", with its number. Two series with one name each get their number. An axis with no title is said to have none. This is `prepare` and `axisItem`.
+
+**Shared spots.** Points on the same spot are drawn on top of each other, and the words say so: "Some points share a spot, so they are drawn on top of each other: two at x 1, y 2." At most five spots are listed, and any others are counted. When the drawn chart is read, over half of the points are in shared spots and there are more than five such spots, the words say "Many points are drawn on top of each other." instead. This is `sharedSpotItem`.
+
+## When the picture hides something
+
+A chart can draw less than its words say: a series with no colour, a label off the edge, two bars in one place. The data is always described in full. The picture only adds warnings, and each thing gets one sentence. `warningSentence` in `chartjs.js` writes every sentence, and `withWarnings` adds them to the descriptions.
+
+- `ChartDescribeChartJs.describe(config)` finds what the settings show (`classify` in the family's reader).
+- `ChartDescribeChartJsDrawn.describeChart(chart)` adds what the drawn picture shows (`explainChart` in `chartjs-drawn.js`).
+
+**Where the warnings go.** The short description ends with up to three of the sentences. From four, it says how many things there are instead: "The picture has five things that may be hard to see or tell apart. The detailed description lists them." The detailed description opens with a section headed "Hard to see in the picture" that lists every one (`withWarnings`).
+
+**The sentences.** The names in quotation marks are the chart's own.
+
+Series, bars, points and segments:
+
+- "The picture does not show "Sales"."
+- "The picture does not show the doughnut."
+- "The picture does not show "B", because it is switched off."
+- "The picture does not show the "Mon" segment, because it is switched off."
+- "The picture does not show some bars of "Boys"."
+- "The picture does not show some points of "S"."
+- "The picture does not show the highlighted part of "Boys"."
+- "The picture does not show the "B" segment while it is highlighted."
+- "The picture does not show the "Red" segment."
+- "The picture hides "Girls" behind "Boys": it draws both in the same place."
+- "The picture draws the bars of "Boys" behind the bars of "Girls"."
+- "The picture draws the bars for "Mon" and "Tue" over each other."
+- "The picture cuts off part of "S" at the edge of the plot."
+- "The picture does not show the line that joins the points of "S"."
+- "The picture fills the area under the line of "S", which the description does not mention."
+- "The picture fills an area for "S" and draws no line, which the description does not mention."
+
+Pie and doughnut:
+
+- "The picture draws the segments with straight edges, so their sizes are hard to judge."
+- "The picture does not show the hole in the middle of the doughnut."
+- "The picture draws the ring too thin to show its colours."
+- "The picture draws the doughnut's segments as outlines only."
+
+Colours, keys, titles and axis names:
+
+- "The picture draws "Blue" and "Yellow" in the same colour."
+- "The picture draws every segment in the same colour."
+- "The picture's legend gives the series keys that look the same, so it does not show which is which."
+- "The picture does not show the legend."
+- "The picture does not show the title "Weekly sales" clearly."
+- "The picture does not show the x-axis title "Day" clearly."
+- "The picture shows less than half of the x-axis title."
+- "The picture does not show the names of the axes."
+- "The picture does not show the axis name "Eating"."
+- "The picture draws the axis names "Category 1" and "Category 2" over each other."
+
+The whole chart:
+
+- "The picture is too small to read."
+- "The picture is drawn too blurred to read its text."
+- "The picture gives so much room to the line of "Big" that it may cover part of the chart."
+- "Something other than the chart is painted on the picture, so it may hide part of the chart."
+- "The picture could not be checked, so it may hide part of the chart."
+
+The README says when each one is given.
