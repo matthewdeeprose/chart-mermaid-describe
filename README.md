@@ -321,6 +321,7 @@ chart-mermaid-describe describes 25 types of Mermaid diagram.
 - Each type has its own module in `src/mermaid/`, named `mermaid-accessibility-<type>.js`.
 - A module gives a short and a detailed description for each diagram. Both follow what Mermaid draws.
 - The manifest `MERMAID-EXPORT.json` names the Mermaid version these files were exported against: 11.17.2.
+- The modules are ready for Mermaid 13's flowchart and sankey diagrams, though 11.17.2 is still the tested version, and on 13 the page must also load DOMPurify.
 
 The 25 types are:
 
