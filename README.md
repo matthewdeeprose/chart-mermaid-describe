@@ -23,7 +23,7 @@ With no Chart.js and no Mermaid, pass your own data to one of the four chart bui
 - The same chart always gets the same words.
 - It does not use AI, and it sends nothing over the network.
 - The library has no build step. The chart files need nothing else. The Mermaid modules need Mermaid on the page, because they read the diagram Mermaid has drawn.
-- **Status.** Version 0.1. The wording is settled enough to test against. For the four chart kinds, the tests pin it. For the Mermaid diagram types, 1,538 reference pairs record it, and `npm test` does not run them. Expect it to change as more people read the descriptions. Tell us what helps by opening an issue at [github.com/matthewdeeprose/chart-mermaid-describe/issues](https://github.com/matthewdeeprose/chart-mermaid-describe/issues).
+- **Status.** Version 0.1. The wording is settled enough to test against. For the four chart kinds, the tests pin it. For the Mermaid diagram types, 1,540 reference pairs record it, and `npm test` does not run them. Expect it to change as more people read the descriptions. Tell us what helps by opening an issue at [github.com/matthewdeeprose/chart-mermaid-describe/issues](https://github.com/matthewdeeprose/chart-mermaid-describe/issues).
 
 Read [docs/STANDARD.md](docs/STANDARD.md) to see every wording rule for the three chart kinds: pie, radar, and bar and line. A Mermaid pie, radar or xychart follows the same rules. Scatter charts have no section there yet. The 25 Mermaid diagram types have no page like it yet. Their known limits are in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
 
@@ -449,7 +449,7 @@ The page has no input box and no button, and it describes nothing by itself. You
 
 `npm test` does not test the Mermaid modules. It runs the chart tests: the four builders and the Chart.js reader. A Mermaid pie, radar or xychart uses the same builders, so its wording is tested. The way its module reads the Mermaid source is not. This library holds no runner for the fixture pairs.
 
-The 1,538 fixture pairs in `test/mermaid/fixtures/` are reference pairs, in 158 folders. Each pair has two files:
+The 1,540 fixture pairs in `test/mermaid/fixtures/` are reference pairs, in 159 folders. Each pair has two files:
 
 - a diagram source (`.mmd`)
 - the description the engine gave for it (`.expected.json`)

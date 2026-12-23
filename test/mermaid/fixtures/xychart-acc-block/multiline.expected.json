@@ -1,0 +1,11 @@
+{
+  "note": "MU-2 (19 December 2026), register item 47 closed on Mermaid 11.17.2. A multi-line `accDescr { ... }` block on xychart-beta used to hang the parser on 11.6.0 and the adapter refused it before the parse, so the chart was never described. On 11.17.2 it parses in tens of milliseconds and the chart is described like any other: this fixture fails if a pre-parse refusal is ever re-added, because `short` would then be empty. The harness reads the generator's tiers, which do not carry the author's own words; those travel by another route, so this row cannot assert them. Measured the author's text instead (.claude/measurements/mu-2-item-47-guard/): the xychart db holds \"Bookings peak on Tuesday.\\nMonday and Wednesday are lower.\" and the adapter's accDescr is the same string.",
+  "detectedType": "xychart",
+  "short": "A bar chart titled \"Rooms booked\" showing \"Rooms\" for three days. Values range from 9 to 15 with an average of 12.",
+  "fingerprint": {
+    "detailedChars": 753,
+    "headings": 3,
+    "listItems": 4,
+    "tables": 1
+  }
+}
