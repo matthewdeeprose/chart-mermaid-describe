@@ -462,14 +462,14 @@
   }
 
   /**
-   * Is a delay or duration one that cannot be read? Not set is Chart.js's own. A finite number is read, however long (register 498, ruling
-   * 498-3); a function, a string or Infinity is not.
+   * Is a delay or duration one that cannot be read? Not set is Chart.js's own. A finite number is read, however long; a function, a string
+   * or Infinity is not.
    */
   const timingIsRefused = (value) => value !== undefined && !readCore().isPlainNumber(value);
 
   /**
    * Does this object set a looping animation? A truthy `loop` on its `animation`, or on any entry of its `animations`, is one: Chart.js
-   * restarts the animation each time it ends, so the chart never settles (measured, CD-117t). Which entry loops depends on what moves, so
+   * restarts the animation each time it ends, so the chart never settles (measured). Which entry loops depends on what moves, so
    * every entry is tested, including `x` and `colors`, which settled on a static draw.
    * @param {*} holder - A place Chart.js reads animation options from
    * @returns {boolean} True when a truthy `loop` is set
@@ -484,9 +484,9 @@
   /**
    * Does the chart's animation leave a picture the words do not describe? Chart.js reads `animation` and `animations` from the dataset, the
    * dataset's own `datasets.<type>`, `options.datasets.<type>` and `options`, and joins what it finds, so every place is tested and any one
-   * refuses. Refused (owner ruling 2): a `delay` or `duration` that is not a finite number; and an entry of `animations` with a
+   * refuses. Refused: a `delay` or `duration` that is not a finite number; and an entry of `animations` with a
    * `to`, an end value, which makes Chart.js finish on a picture that is not the data's (measured: a `to` of 0 leaves no bar, line or segment).
-   * Refused (owner ruling D, CD-117t): a truthy `loop`, in each of those places and in the same place's `transitions.default`, which Chart.js
+   * Refused: a truthy `loop`, in each of those places and in the same place's `transitions.default`, which Chart.js
    * also reads for the first draw.
    * @param {Object} config - A Chart.js config
    * @returns {boolean} True when the animation is refused
@@ -500,9 +500,9 @@
       const type = dataset.type || config.type;
       places.push(dataset, isOptionObject(dataset.datasets) ? dataset.datasets[type] : undefined, isOptionObject(options.datasets) ? options.datasets[type] : undefined);
     }
-    // Each place's `transitions.default` holds `animation` and `animations` too, which Chart.js reads for the first draw (CD-120d F8, F9: a
-    // 1e9 duration or a `to` of 0 there). It is tested the same way. The other modes run only on a hover, a resize, a show or a hide (CD-117t
-    // measured the first draw settle with a loop in each), so they are not.
+    // Each place's `transitions.default` holds `animation` and `animations` too, which Chart.js reads for the first draw (a 1e9 duration or a
+    // `to` of 0 there). It is tested the same way. The other modes run only on a hover, a resize, a show or a hide (measured: the first draw
+    // settles with a loop in each), so they are not.
     const holders = places.filter(isOptionObject).flatMap((place) => [place, isOptionObject(place.transitions) ? place.transitions.default : undefined]);
     const timing = (holder) => ["delay", "duration"].some((name) => timingIsRefused(holder[name]));
     return holders.some((holder) => {
@@ -532,16 +532,16 @@
   }
 
   /**
-   * Is `options.devicePixelRatio` below the floor? Below 0.3 the picture is too blurred to read its text (CD-166, ruling 498-1: CD-165 T10 looked at
+   * Is `options.devicePixelRatio` below the floor? Below 0.3 the picture is too blurred to read its text (looked at
    * 0.49, a plain chart a little soft, and at 0.25, where the text cannot be read; a few blurred pixels at 0.01 on a 600 by 400 canvas).
-   * Register 495: this used to refuse the chart; it is told as a warning, `chart-too-small`, with `blurred: true`. Asked only of a ratio pixelRatioIsRefused passed.
+   * This does not refuse the chart; it is told as a warning, `chart-too-small`, with `blurred: true`. Asked only of a ratio pixelRatioIsRefused passed.
    */
   function pixelRatioIsBelowFloor(options) {
     const ratio = options.devicePixelRatio;
     return !!ratio && readCore().pixelRatioIsBelowFloor(Number(ratio));
   }
 
-  // The functions Chart.js calls while it fits a scale. Each can move the scale's ends or its ticks after the config was read (owner ruling 2).
+  // The functions Chart.js calls while it fits a scale. Each can move the scale's ends or its ticks after the config was read.
   const SCALE_HOOKS = Object.freeze([
     "beforeUpdate",
     "beforeSetDimensions",
@@ -569,8 +569,8 @@
   function scaleIsRefused(scale) {
     const { isOptionObject, isPlainNumber, readFontSize, readAxisTitle } = readCore();
     if (SCALE_HOOKS.some((hook) => typeof scale[hook] === "function")) return true;
-    // Register 495: a tick count, a tick text size or a grid line width over its limit no longer refuses; CD-166 (ruling 498-1) says nothing of it either
-    // (CD-165 T11: a plain chart). One that cannot be read refuses.
+    // A tick count, a tick text size or a grid line width over its limit does not refuse, and nothing is said of it
+    // (looked at: a plain chart). One that cannot be read refuses.
     if (isOptionObject(scale.ticks)) {
       const { count, font } = scale.ticks;
       if (count !== undefined && !isPlainNumber(count)) return true;
@@ -584,16 +584,16 @@
   }
 
   /**
-   * The checks every chart type shares that are about the picture, not the data (owner rulings 1, 2 and 10, register 398). True when the
+   * The checks every chart type shares that are about the picture, not the data. True when the
    * config sets something that makes Chart.js throw, leaves no room for the chart, never settles on the data's picture, or cannot be read.
    * These are chart-level options, which Chart.js reads from `options` alone, so they are read there directly. Chart.js calls a function it
    * finds at any of them; a function cannot be read from a config, so it is refused.
-   * Register 495 (ruling 495-1): what only changes what is SEEN no longer refuses; it is told through `notes`, one note for the warning each. A
+   * What only changes what is SEEN does not refuse; it is told through `notes`, one note for the warning each. A
    * negative padding that lays a title or an axis title off the canvas (the layout's, the title's, the axis title's), a pixel ratio under the
-   * floor, and a clip too large for a canvas. CD-166 (ruling 498-1: say "hidden" only where it surely is): a padding moves a title off only at the
+   * floor, and a clip too large for a canvas. Say "hidden" only where it surely is: a padding moves a title off only at the
    * text's own size, a pixel ratio warns only under 0.3, and a size over its limit (a padding, a text size, a legend box or label padding, a tick
-   * count, a tick text, a grid line, an axis title) is described with NO warning (it was told as `oversized`). Every other condition below still
-   * refuses; the table of which is which is in CD-164-3's report.
+   * count, a tick text, a grid line, an axis title) is described with NO warning. Every other condition below
+   * refuses.
    * @param {Object} config - A Chart.js config
    * @param {Object[]} [notes] - receives one note for each thing the picture shows less of than the words say (the front door turns them into warnings)
    * @returns {boolean} True when the config is refused
@@ -604,7 +604,7 @@
     const options = optionsOf(config);
     const layoutPadding = isOptionObject(options.layout) ? options.layout.padding : undefined;
     const padding = readPadding(layoutPadding);
-    // Register 495: a layout padding over its limit no longer refuses (CD-166: and is not told either); one that cannot be read does.
+    // A layout padding over its limit does not refuse and is not told; one that cannot be read refuses.
     if (padding === null) return true;
     const title = readTitleBlock(options, "title");
     const subtitle = readTitleBlock(options, "subtitle");
@@ -616,11 +616,11 @@
     const scales = readScales(options);
     if (config.type === "radar" && Object.values(scales).some(drawOrderIsUnread)) return true;
     if (Object.values(scales).some(scaleIsRefused)) return true;
-    // Nothing above refused: what is left only changes what the picture shows, and is told with a note each (register 495).
+    // Nothing above refused: what is left only changes what the picture shows, and is told with a note each.
     // A pie or doughnut refuses a negative layout padding already, with its own reason (chartjs-proportion.js), which stays.
     const isPie = PROPORTION_TYPES.includes(config.type);
-    // CD-166 (ruling 498-1): a negative layout padding warns of a title only where it is at least the title's own size (CD-165 T4 looked at -1, -5 and
-    // -10: the title is whole). Nothing is said of an over-limit size, padding, count or width: CD-165 T11 looked at twelve and each was a plain chart.
+    // A negative layout padding warns of a title only where it is at least the title's own size (looked at -1, -5 and
+    // -10: the title is whole). Nothing is said of an over-limit size, padding, count or width: twelve were looked at and each was a plain chart.
     const cutByLayout = (side, size) => !isPie && layoutPaddingCutsAt(layoutPadding, side, size);
     const { readFontSize } = readCore();
     const chartTitleBlock = isOptionObject(options.plugins) ? options.plugins.title : undefined;
@@ -655,7 +655,7 @@
   }
 
   /**
-   * Does the layout's padding cut a title's side by at least the title's own size (CD-166)? A number is every side; an object's `top`, `right`,
+   * Does the layout's padding cut a title's side by at least the title's own size? A number is every side; an object's `top`, `right`,
    * `bottom` and `left` each take its own value, or the `y` (top and bottom) or `x` (left and right) beside it. A value that is not a plain number,
    * or a size that cannot be read, says nothing here.
    */
@@ -674,7 +674,7 @@
 
   /**
    * Does a legend that may be drawn name its entries with a `generateLabels` of its own? Its entries are then whatever the function returns, not
-   * the names the words use (CD-120a A13: "Apples" and "Pears" for "North" and "South"; owner ruling 1, register 409). A legend Chart.js does
+   * the names the words use (for example "Apples" and "Pears" for "North" and "South"). A legend Chart.js does
    * not draw (`display` set and falsy, `legend` false or null, `plugins` false) is not asked.
    * @param {Object} options - `config.options`, or an empty object
    * @returns {boolean}
@@ -689,8 +689,8 @@
   }
 
   /**
-   * Which datasets set a clip edge too large for a canvas to draw with (CD-120d F5: a clip of 1e40 drew nothing; owner ruling 1, register 409)?
-   * Read from the place Chart.js takes it. A number, or an object's edges (`false` leaves an edge unclipped). Register 495: the chart is no longer
+   * Which datasets set a clip edge too large for a canvas to draw with (a clip of 1e40 drew nothing)?
+   * Read from the place Chart.js takes it. A number, or an object's edges (`false` leaves an edge unclipped). The chart is not
    * refused for it; each such series is told as not seen.
    * @param {Object} config - A Chart.js config
    * @returns {number[]} The indexes of the datasets, in order
@@ -708,7 +708,7 @@
   }
 
   /**
-   * The line series of a chart with two or more that are wide enough to cover each other or the legend's text (CD-166-2, ruling 499-3), by the
+   * The line series of a chart with two or more that are wide enough to cover each other or the legend's text, by the
    * width the config sets. A hidden line, or one with `showLine: false`, draws none; a width that cannot be read says nothing.
    */
   function datasetsWithWideLines(config) {
@@ -725,8 +725,8 @@
 
   /**
    * The names a reader must tell apart: each series' name, or a pie's segment names. Two written differently and heard alike (letter case,
-   * spaces, invisible characters) cannot be told apart in the words (CD-120p P7, CD-122a B10, CD-122d R10; seat 59's decision, register 410:
-   * every type).
+   * spaces, invisible characters) cannot be told apart in the words. This is so for
+   * every type.
    * @param {Object} model - from toModel(config)
    * @returns {boolean}
    */
@@ -737,7 +737,7 @@
 
   /**
    * Is a radar scale's drawing order one that cannot be read? A `z` on `grid` or `ticks` says whether that part is drawn over the series. A
-   * number is described, and the drawn call's pixel checks say what the part hides (register 498, ruling 498-3). A function or a value that is
+   * number is described, and the drawn call's pixel checks say what the part hides. A function or a value that is
    * not a number is refused.
    * @param {Object} scale - One entry of `options.scales`
    * @returns {boolean}
@@ -753,7 +753,7 @@
 
   /**
    * Does a pie or doughnut config set any scale? A pie has no axis, and Chart.js draws one anyway, with grid lines that can cover the segments
-   * (CD-120d F11). Refused (owner ruling 5, register 407). An empty `scales` object sets none.
+   * Refused. An empty `scales` object sets none.
    * @param {Object} options - `config.options`, or an empty object
    * @returns {boolean}
    */
@@ -778,7 +778,7 @@
 
   /**
    * classify, and for a pie or doughnut the snapshot of drawing options it read the config into, so that describe can
-   * word the chart from the same reading and never read the config a second time (CD-113d D4).
+   * word the chart from the same reading and never read the config a second time.
    * @param {Object} model - from toModel(config)
    * @param {Object} config - the same Chart.js config
    * @returns {{verdict: {supported: boolean, reason?: string}, drawn: (Object|undefined)}}
@@ -820,7 +820,7 @@
     // Data that is a string, number or boolean is not a list. Chart.js reads a string as its characters and draws nothing for a number.
     if (config.data.datasets.some(hasMalformedData)) return unsupported(REASONS.INVALID_CONFIG);
     // A scatter chart's points are its data, so its own rules (chartjs-points.js) take it from here, after the picture checks every type
-    // shares (CD-118: the scatter draft returned before them).
+    // shares.
     if (type === TYPE_SCATTER) {
       if (pictureIsRefused(config, pictureNotes)) return unsupported(REASONS.INVALID_CONFIG);
       const pointsReason = pointsCore().classify(model, config, REASONS, read.notes);
@@ -857,7 +857,7 @@
     }
 
     // A radar needs chartjs-radial.js. A page that has not loaded it is a fault in the page, not in the config, so it is not called invalid-config
-    // (owner ruling 9: whatever the legend, so it comes before the shared checks below).
+    // (whatever the legend, so it comes before the shared checks below).
     if (model.family === "radial" && !radialIsLoaded()) return unsupported(REASONS.BUILDER_ERROR);
 
     // Chart.js 4.5.1 throws while it builds a chart whose `options.plugins` is null (its colours plugin reads a property of it), so nothing is drawn.
@@ -870,17 +870,17 @@
       // Read the drawing options once; the word for the chart is worked out from the same reading.
       read.drawn = proportionCore().readDrawing(config);
       reason = proportionCore().classify(model, config, REASONS, read.drawn, read.notes);
-      // Any scale on a pie or doughnut, after the pie's own reasons, so a config they already refuse keeps its reason (owner ruling 5, register 407).
+      // Any scale on a pie or doughnut, after the pie's own reasons, so a config they already refuse keeps its reason.
       if (reason === null && pieSetsScales(optionsOf(config))) reason = REASONS.INVALID_CONFIG;
     } else if (model.family === "radial") {
       reason = radialCore().classify(model, config, REASONS, read.notes);
     } else {
       reason = cartesianCore().classify(model, config, REASONS, read.notes);
     }
-    // Names a reader cannot tell apart, after each family's own reasons so a config they refuse keeps its reason (CD-122a B10, every type).
+    // Names a reader cannot tell apart, after each family's own reasons so a config they refuse keeps its reason (every type).
     if (reason === null && namesCannotBeToldApart(model)) reason = REASONS.INVALID_CONFIG;
     // What the picture shows less of for the shared options (a title laid off the canvas, a ratio under the floor, a clip too large) comes after
-    // the family's own notes (register 495).
+    // the family's own notes.
     if (reason === null) read.notes.push(...pictureNotes);
     return reason === null ? SUPPORTED : unsupported(reason);
   }
@@ -911,7 +911,7 @@
   }
 
   // ---------------------------------------------------------------------
-  // Warnings: where the picture shows less than the words (CD-140d prototype, owner ruling 450; register 492)
+  // Warnings: where the picture shows less than the words
   // ---------------------------------------------------------------------
   //
   // The data is always described. Where the words are true of the data and the picture only hides, blurs, cuts off or shrinks part of it, the
@@ -925,12 +925,12 @@
     throw new Error("ChartDescribeText is not loaded");
   }
 
-  /** The most warnings whose own sentences the short description gives; from one more it gives a count (owner ruling 456.2). */
+  /** The most warnings whose own sentences the short description gives; from one more it gives a count. */
   const SHORT_WARNING_SENTENCES = 3;
 
   const COUNT_WORDS = Object.freeze(["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine"]);
 
-  /** Warning kinds the call no longer tells a reader (register 492): each judged how much of a picture shows, in a way a picture can show more than it says. */
+  /** Warning kinds the call no longer tells a reader: each judged how much of a picture shows, in a way a picture can show more than it says. */
   const REMOVED_WARNING_KINDS = Object.freeze(["series-only-parts", "series-few-points", "series-fill-only", "series-thin-edge", "series-one-band", "segments-one-colour"]);
 
   /** The text of the title a `title-not-seen` warning names, as the words state it. */
@@ -945,7 +945,7 @@
   function warningSentence(warning, claims) {
     const quoted = (name, fallback) => (name === null || name === undefined || name === "" ? fallback : `"${String(name)}"`);
     const pie = claims.family === "proportion";
-    // A pie or doughnut's words never speak of a series, so its one dataset is the chart itself (CD-143 J6).
+    // A pie or doughnut's words never speak of a series, so its one dataset is the chart itself.
     const series = (i) => (pie ? (claims.ring ? "the doughnut" : "the pie") : quoted((claims.seriesNames || [])[i], `series ${i + 1}`));
     const segment = (i) => quoted((claims.segmentNames || [])[i], `segment ${i + 1}`);
     const category = (i) => quoted((claims.categoryNames || [])[i], `category ${i + 1}`);
@@ -987,13 +987,13 @@
       case "ring-fills-not-seen":
         return "The picture draws the doughnut's segments as outlines only.";
       case "same-colour": {
-        // One sentence for a group of things drawn in exactly one colour (register 494): every segment of a pie in one colour is said as that.
+        // One sentence for a group of things drawn in exactly one colour: every segment of a pie in one colour is said as that.
         if (pie && warning.members.length === (claims.segmentNames || []).length) return "The picture draws every segment in the same colour.";
         const names = warning.members.map((member) => (pie ? segment(member) : series(member)));
         return `The picture draws ${names.length === 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`} in the same colour.`;
       }
       case "chart-too-small":
-        // CD-166 (ruling 498-1): a device pixel ratio under 0.3 blurs the text past reading, which is not "too small".
+        // A device pixel ratio under 0.3 blurs the text past reading, which is not "too small".
         return warning.blurred ? "The picture is drawn too blurred to read its text." : "The picture is too small to read.";
       case "oversized":
         return `The picture gives so much room to ${warning.thing}${warning.series === undefined ? "" : ` ${series(warning.series)}`} that it may cover part of the chart.`;
@@ -1021,14 +1021,14 @@
   /** The thing a warning is about, so one thing gets one sentence: the first check to speak of it. */
   function warningSubject(warning, claims) {
     if (warning.kind === "oversized") return `oversized ${warning.thing} ${warning.series}`;
-    // A group of things drawn in one colour is one subject, whichever of its members the config names first (register 494, step 2).
+    // A group of things drawn in one colour is one subject, whichever of its members the config names first.
     if (warning.kind === "same-colour") return `same-colour ${warning.members.join(",")}`;
     if (warning.kind === "item-switched-off" || warning.kind === "segment-not-seen" || (warning.kind === "marks-not-seen" && claims.family === "proportion")) return `item ${warning.item}`;
     if (warning.kind === "axis-name-not-seen" || warning.kind === "axis-names-overlap") return `${warning.kind} ${warning.item}`;
-    // The bars of neighbouring categories drawn over each other is one fact about the chart, told once whichever pair the config or the picture names (register 494).
+    // The bars of neighbouring categories drawn over each other is one fact about the chart, told once whichever pair the config or the picture names.
     if (warning.kind === "bars-overlap") return warning.kind;
     if (warning.kind === "title-not-seen") return `title-not-seen ${warning.title}`;
-    // A scatter chart's two axis titles are two things, each with its own sentence (CD-143 J4).
+    // A scatter chart's two axis titles are two things, each with its own sentence.
     if (warning.kind === "title-part-seen") return `title-part-seen ${warning.axis}`;
     if (warning.series !== undefined) return `series ${warning.series}`;
     return warning.kind;
@@ -1047,7 +1047,7 @@
     const escapeHtml = textCore().escapeHtml;
     const warnings = [];
     const told = new Set();
-    // One thing gets one sentence (CD-146, K3): a warning about the whole is not told again part by part. The names of the axes, as a whole,
+    // One thing gets one sentence: a warning about the whole is not told again part by part. The names of the axes, as a whole,
     // cover each name; a ring too thin to show its colours, or drawn as outlines, covers each of its segments.
     const has = (kind) => differences.some((d) => d.kind === kind);
     const covered = (d) =>
@@ -1063,7 +1063,7 @@
       const subject = warningSubject(warning, claims);
       if (told.has(subject)) continue;
       told.add(subject);
-      // A removed kind (register 492) is dropped HERE, after `told` and the `covered` filter have shaped the list, so every kept warning reads as it did.
+      // A removed kind is dropped HERE, after `told` and the `covered` filter have shaped the list, so every kept warning reads as it did.
       if (REMOVED_WARNING_KINDS.includes(warning.kind)) continue;
       const sentence = warningSentence(warning, claims);
       const entry = { ...warning, sentence, sentenceHTML: escapeHtml(sentence) };
@@ -1073,7 +1073,7 @@
     }
     // Nothing left to say: the same verdict a chart with no warning gets (describeChart's own no-warning shape), not an empty list with a stray space.
     if (warnings.length === 0) return { supported: true, ...words, warnings: [], warningsHTML: "" };
-    // The short description (owner ruling 456.2): up to three warnings, each sentence in the list's order; from four, a count that sends the reader to the list.
+    // The short description: up to three warnings, each sentence in the list's order; from four, a count that sends the reader to the list.
     const said = warnings.length <= SHORT_WARNING_SENTENCES ? warnings.map((w) => w.sentence).join(" ") : `The picture has ${COUNT_WORDS[warnings.length] || warnings.length} things that may be hard to see or tell apart. The detailed description lists them.`;
     const warningsHTML = `<section class="chart-describe-warnings">\n<h4>Hard to see in the picture</h4>\n<ul>\n${warnings.map((w) => `<li>${w.sentenceHTML}</li>`).join("\n")}\n</ul>\n</section>`;
     return {
@@ -1119,7 +1119,7 @@
               : composeXychart(toXychartShape(model), {
                   drawsSeriesName: readCore().readLegend(config).drawsName,
                 });
-      // A chart with nothing the picture shows less of keeps the result it always had, byte for byte (register 492).
+      // A chart with nothing the picture shows less of keeps the result it always had, byte for byte.
       if (notes.length === 0) return { supported: true, ...tiers };
       const claims = {
         family: model.family,
@@ -1127,7 +1127,7 @@
         seriesNames: model.series.map((series) => series.name),
         segmentNames: model.domainAxis ? model.domainAxis.labels : [],
         categoryNames: model.domainAxis ? model.domainAxis.labels : [],
-        // What a title-not-seen sentence quotes (register 495): the title and the axis titles as the words state them.
+        // What a title-not-seen sentence quotes: the title and the axis titles as the words state them.
         model,
         title: typeof model.title === "string" ? model.title : null,
         domainTitle: model.domainAxis ? model.domainAxis.title : null,
@@ -1173,7 +1173,7 @@
     classify,
     describe,
     describeChart,
-    // The verdict for a chart described with warnings, shared with describeChart (chartjs-drawn.js) so there is one copy (register 492).
+    // The verdict for a chart described with warnings, shared with describeChart (chartjs-drawn.js) so there is one copy.
     withWarnings,
     warningSentence,
     composeXychart,

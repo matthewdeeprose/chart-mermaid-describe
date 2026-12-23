@@ -4,20 +4,19 @@
  *
  * describeChart(chart) checks the words against the settings Chart.js laid out. This file answers the one question those settings cannot:
  * what the canvas actually shows. It redraws the chart (chart.draw()) with ONE thing left out at a time and counts the pixels that move;
- * a thing that moves too few is not seen. It replaces the model of what Chart.js paints over a series that CD-123 built (owner rulings 418
- * and 420, register): every painter at once, including ones no review has found yet and anything a plugin paints.
+ * a thing that moves too few is not seen. This covers every painter at once, including ones nobody has listed and anything a plugin paints.
  *
  * - A series (bar, line, scatter, radar) is left out by `meta.visible = false`, which removes it and its own fill from one redraw
  *   (dist/types/index.d.ts:448). A pie or doughnut segment is left out by taking it out of `meta.data` for one redraw. A legend entry's text
  *   a radar axis name's and a title's are left out by shadowing fillText and strokeText on the 2D context for one redraw.
- * - Each thing is also drawn ALONE (owner ruling 425): every other series and segment, the legend, the titles and the scales left out (each
+ * - Each thing is also drawn ALONE: every other series and segment, the legend, the titles and the scales left out (each
  *   box's draw and a scale's draw methods shadowed; chart.boxes), or, for a piece of text, every other piece of text and every fill, stroke,
  *   rectangle and image silenced. What it moves alone is what its count on the chart is held against.
  * - Seen means at least SEEN_SHOWN_PIXELS shown square pixels move by SEEN_STEP of 255 or more in a channel, laid over white and over black,
  *   against both the canvas as the page holds it and a plain redraw; for a series or segment, at least SEEN_SHARE_ALONE (10%) of what it
- *   moves alone, a series with a fill held to its line and points with the fill left out (owner rulings 430.1, 430.2); for a name, legend
+ *   moves alone, a series with a fill held to its line and points with the fill left out; for a name, legend
  *   entry or title at least NAME_SHARE_ALONE (half) of it and of its height. A series whose every pixel that shows lies within one shown
- *   pixel of a series drawn over it is a sliver and is not seen (430.3). The floor in backing pixels is SEEN_SHOWN_PIXELS times the larger of
+ *   pixel of a series drawn over it is a sliver and is not seen. The floor in backing pixels is SEEN_SHOWN_PIXELS times the larger of
  *   the backing pixels per shown pixel (across and down), squared, so the device pixel ratio and the size the page shows the canvas both move
  *   it. Series and segments are counted over the plot area, legend entries, names and titles over their own box.
  * - A chart still animating, a canvas the page painted on, and a canvas tainted by a cross-origin image are refused. The canvas's pixels
@@ -78,84 +77,82 @@
   // Constants
   // ---------------------------------------------------------------------
 
-  // Seen means at least SEEN_SHOWN_PIXELS shown square pixels move by SEEN_STEP of 255 or more in a channel (owner ruling 1, register 420).
-  // 51 of 255 is the 0.2 opacity floor and the colour distance of ruling 417.4; 3.7 is the segment area CD-123 measured (3.66 drew none of its
-  // colour, 3.73 drew one) and CD-125m measured again against 300 sound charts (none refused by count).
+  // Seen means at least SEEN_SHOWN_PIXELS shown square pixels move by SEEN_STEP of 255 or more in a channel.
+  // 51 of 255 is the 0.2 opacity floor and the distance at which two colours are told apart; 3.7 is a measured segment area (3.66 drew none of
+  // its colour, 3.73 drew one), measured again against 300 sound charts (none refused by count).
   const SEEN_STEP = 51;
   // A series or segment drawn under the text opacity floor moves few levels, so for it, and for it alone, this many is a moved pixel.
   const PALE_STEP = 12;
   let movedStep = SEEN_STEP;
   const SEEN_SHOWN_PIXELS = 3.7;
-  // How much of what a thing moves drawn ALONE it must still move on the chart (owner ruling 425). A series, bar, line, scatter or radar
-  // series, or a pie or doughnut segment, keeps at least 10% (owner ruling 430.2; 5% by ruling 425.1, 3% by 427.1); a legend entry's text, a
-  // radar axis name and a title keep at least half, and half of their height (430, seat decision R27). A series with a fill is held to what
-  // its LINE AND POINTS move, the fill left out on both sides (owner ruling 430.1): CD-130a and CD-130d measured plainly seen filled series at
-  // 0.30% to 2.98% of their line and fill, and the same series at 56.85% to 97.35% of their line, while specks and single tips read 2.30% to
+  // How much of what a thing moves drawn ALONE it must still move on the chart. A series, bar, line, scatter or radar
+  // series, or a pie or doughnut segment, keeps at least 10%; a legend entry's text, a
+  // radar axis name and a title keep at least half, and half of their height. A series with a fill is held to what
+  // its LINE AND POINTS move, the fill left out on both sides: plainly seen filled series measured
+  // 0.30% to 2.98% of their line and fill, and the same series 56.85% to 97.35% of their line, while specks and single tips read 2.30% to
   // 6.40%.
   const SEEN_SHARE_ALONE = 0.1;
   const NAME_SHARE_ALONE = 0.5;
   // A series is told it cannot be seen only when not one of its marks (a point, a bar, the line between two neighbouring values, its filled
-  // area) keeps at least this share of the pixels that mark moves drawn alone (CD-166-2, seat ruling 499-1). A share of the whole series
+  // area) keeps at least this share of the pixels that mark moves drawn alone. A share of the whole series
   // could not say this: one whole dot of sixty is under a tenth of the series, and a crescent on every dot is over it.
   const MARK_SHOWN_SHARE = 0.25;
   // A series every pixel of which that shows lies within this many shown pixels of the EDGE of another series' own line and points, drawn
-  // over it, is a sliver of that series and is refused (owner rulings 430.3 and 433.5; CD-130a S1, CD-130d R25: a line a quarter or half a
+  // over it, is a sliver of that series and is refused (a line a quarter or half a
   // pixel from another, and two lines at exactly equal values, each counted whole by its fringe). A pixel that shows well INSIDE the other
-  // series' marks is seen through them (433.5). Seat decision G2 (a line parting from another at one value) is met by the tip rule below,
-  // not by a share here (CD-133 design B). Held in whole backing pixels, rounded up (seat decision 8, register 432: at ratios 1.25 and 1.5 a
+  // series' marks is seen through them. A line parting from another at one value is handled by the tip rule below,
+  // not by a share here. Held in whole backing pixels, rounded up (at ratios 1.25 and 1.5 a
   // reach of 1.25 or 1.5 held against whole pixels was in effect 1).
   const SLIVER_SHOWN_PIXELS = 1;
-  // The tip rule (owner ruling 433.4, CD-132 G1): a line or radar series must show a mark at at least MARKED_SHARE of its values, a mark
+  // The tip rule: a line or radar series must show a mark at at least MARKED_SHARE of its values, a mark
   // being a pixel of it that shows within its point as Chart.js draws it (its radius plus half its border, at least DEFAULT_POINT_RADIUS,
-  // Chart.js's own PointElement.defaults.radius: owner ruling 437.2) plus its line's width of the value's place, and nearer that place than
-  // any other (ruling 439.1). A single tip above another series' fill, or specks in the gaps of a dash or between bars, can pass the 10%
+  // Chart.js's own PointElement.defaults.radius) plus its line's width of the value's place, and nearer that place than
+  // any other. A single tip above another series' fill, or specks in the gaps of a dash or between bars, can pass the 10%
   // share; they show at one value, or at none.
   const MARKED_SHARE = 0.5;
-  // A series' fill covers the area of one drawn beneath it only where it moves at least this share of the pixels that area moves alone (CD-155-2, N2).
+  // A series' fill covers the area of one drawn beneath it only where it moves at least this share of the pixels that area moves alone.
   const AREA_COVER_SHARE = 0.5;
   // A value is put back by a series drawn over it that moves at most this many of its own pixels, where its point is no wider than
-  // NARROW_POINT_SHOWN_PIXELS shown pixels (CD-155-2, N4 and N6): a point that narrow cannot touch another without sharing a pixel or two.
+  // NARROW_POINT_SHOWN_PIXELS shown pixels: a point that narrow cannot touch another without sharing a pixel or two.
   const TOUCH_OVERLAP_PIXELS = 1;
   const NARROW_POINT_SHOWN_PIXELS = 2;
-  // A value wholly under a see-through point is judged by how strong that cover is: seen (put back) under this opacity, hidden at or over it
-  // (CD-157-2, P1, P5, P6).
+  // A value wholly under a see-through point is judged by how strong that cover is: seen (put back) under this opacity, hidden at or over it.
   const SEE_THROUGH_COVER_ALPHA = 0.5;
   // A value is hidden by covers of half strength or more where at least this share of its drawn circle's area lies inside a cover's drawn
-  // circle: a cover moved half a pixel, or a hair smaller, is nearly the same cover (CD-159, owner ruling 480, Q-B). Covers that are faint
+  // circle: a cover moved half a pixel, or a hair smaller, is nearly the same cover. Covers that are faint
   // (their joined strength under SEE_THROUGH_COVER_ALPHA) never hide a value and never make it a thin edge, however little of it they cover.
   const NEARLY_UNDER_SHARE = 0.9;
   // A cover's strokes (pointStyle cross, crossRot, line, dash) hide a value only where they cover at least this share of its drawn circle; the
-  // share is read on a grid of this many midpoints across the value's diameter (CD-161, R2). A round cover hides a value where its parts of
-  // strength SEE_THROUGH_COVER_ALPHA or more cover at least this share of the value, read on the same grid (CD-161-2, seat ruling 484-1).
+  // share is read on a grid of this many midpoints across the value's diameter. A round cover hides a value where its parts of
+  // strength SEE_THROUGH_COVER_ALPHA or more cover at least this share of the value, read on the same grid.
   const HALF_SHARE = 0.5;
   const STROKE_GRID_STEPS = 64;
   const STROKE_STYLES = Object.freeze(["cross", "crossRot", "line", "dash"]);
   const HALF_TURN_DEGREES = 180;
   // A line shows between the dots drawn over its values where its own colour shows on the segment just outside the covers' drawn circles: this
-  // many CSS pixels past the cover's drawn radius (CD-161, R3, owner ruling 482-A).
+  // many CSS pixels past the cover's drawn radius.
   const LINE_BAND_PIXELS = 3;
   // An area is one colour where fewer than this share of its pixels differ from its main colour: the row of half-covered pixels along an
-  // edge is no second colour (CD-159, Q3).
+  // edge is no second colour.
   const ONE_COLOUR_STRAY_SHARE = 0.01;
   // A shown pixel whose centre lies this many backing pixels past a value's reach is still that value's own: the half-covered rim of its dot
-  // (CD-157-2, P5: a dot's antialiased pixels lie up to a pixel beyond the reach, and left out they made a covered value count as a thin edge).
+  // (a dot's antialiased pixels lie up to a pixel beyond the reach, and left out they made a covered value count as a thin edge).
   const VALUE_RIM_PIXELS = 1;
   const DEFAULT_POINT_RADIUS = 3;
-  // How far, in shown pixels, a bar's own mark pixels must run (their longest side) for the bar to show (register 443, owner ruling 442.1 and
-  // 442.2): Chart.js's default point radius, the floor the point reach uses.
+  // How far, in shown pixels, a bar's own mark pixels must run (their longest side) for the bar to show:
+  // Chart.js's default point radius, the floor the point reach uses.
   const BAR_REACH_POINTS = DEFAULT_POINT_RADIUS;
   // A dash clipped by the plot's edge, or drawn a pixel short at a ratio that is not whole, is one backing pixel under its own dash: its
-  // group may be this much shorter and still be a mark (CD-138-4d, owner ruling 447; `tip-own-dash-4-20-with-second-series`).
+  // group may be this much shorter and still be a mark.
   const OWN_DASH_SLACK_PIXELS = 1;
-  // The far-edge rule (CD-138-4d, owner ruling 447): how far, in shown pixels, the far edge of a line must lie beyond the edge of a line
-  // drawn over it for its values to be read before the cut made for that line's edge. The bar is set by two ruled rows of CD-137's cases:
-  // a blue line whose far edge lies 1.29 beyond a red one at every value is refused (gap-zigzag-two-colours-4px-below, ruling 442.3), and
-  // one whose far edge lies 1.31 or more beyond it at four of its seven values is described (gap-two-colours-1.5px-below). Whole pixels
-  // cannot tell those two strips apart at any ratio, so the distance is taken from Chart.js's own places, as the one-colour distance is
-  // (ruling 433.2).
+  // The far-edge rule: how far, in shown pixels, the far edge of a line must lie beyond the edge of a line
+  // drawn over it for its values to be read before the cut made for that line's edge. The bar is set by two measured cases:
+  // a blue line whose far edge lies 1.29 beyond a red one at every value is refused, and
+  // one whose far edge lies 1.31 or more beyond it at four of its seven values is described. Whole pixels
+  // cannot tell those two strips apart at any ratio, so the distance is taken from Chart.js's own places, as the one-colour distance is.
   const FAR_EDGE_SHOWN_PIXELS = 1.3;
-  // A pixel counts as a mark only for the value place nearest it, among those whose reach holds it (owner ruling 439.1, CD-135's
-  // f-ticks-big: two slivers within reach of four crowded values stood in for all four). Places within this many backing pixels of the
+  // A pixel counts as a mark only for the value place nearest it, among those whose reach holds it (the
+  // f-ticks-big case: two slivers within reach of four crowded values stood in for all four). Places within this many backing pixels of the
   // nearest count as equally near and share the pixel, so values Chart.js draws at one spot (radar values of 0 at the centre) keep it.
   const NEAREST_TIE_PIXELS = 0.1;
   // Chart.js 4.5.1 draws no point whose radius is under this (PointElement.draw: `radius < .1`), so such a point has no border to count.
@@ -163,7 +160,7 @@
   // The types the tip rule and the one-colour distance read by their values' places (PointElement x and y, published).
   const LINE_TYPES = Object.freeze(["line", "radar"]);
   // The types the tip rule holds to the half rule: a mark of the series must show at half of its values. A scatter series draws no line,
-  // so its reach is its point's (CD-146, ruling 459.2).
+  // so its reach is its point's.
   const MARKED_TYPES = Object.freeze(["line", "radar", "scatter"]);
   // Slack for a distance computed from Chart.js's own floating-point places, so a pair laid out exactly at the needed distance counts as
   // reaching it (two lines 4 px apart computed as 3.9999999).
@@ -186,14 +183,14 @@
 
   /**
    * One thing the picture shows that the words do not match: its plain sentence, and, when the picture only shows LESS than the words say,
-   * the kind of warning it is and what it names (`series`, `other`, `item`). No kind is a refusal. The same shape as chartjs-drawn.js's own
-   * (CD-141), which reads `kind` to decide between a warning and a refusal.
+   * the kind of warning it is and what it names (`series`, `other`, `item`). No kind is a refusal. The same shape as chartjs-drawn.js's own,
+   * which reads `kind` to decide between a warning and a refusal.
    */
   function difference(sentence, kind, fields) {
     return kind === undefined ? { sentence } : { sentence, kind, ...fields };
   }
 
-  /** True for a pie or doughnut segment the page switched off (`chart.getDataVisibility(item)` says off): it has no drawn arc to leave out, and chartjs-drawn.js already says it is switched off (owner ruling 451.2; register 452). */
+  /** True for a pie or doughnut segment the page switched off (`chart.getDataVisibility(item)` says off): it has no drawn arc to leave out, and chartjs-drawn.js already says it is switched off. */
   function itemSwitchedOff(chart, item) {
     return typeof chart.getDataVisibility === "function" && !chart.getDataVisibility(item);
   }
@@ -223,7 +220,7 @@
   /**
    * How many pixels of `other` (read over `rect`) moved against the same pixels of `base` (the whole canvas, `width` wide), counted over the
    * part of `rect` inside `area`. A pixel moved when its colour, laid over white and over black, differs by SEEN_STEP or more in a channel in
-   * either (owner ruling 1, register 420).
+   * either.
    */
   function movedPixels(base, width, other, rect, area) {
     return countOf(movedMask(base, width, other, rect, area));
@@ -292,8 +289,8 @@
 
   /**
    * Does the mask hold the colour of four bytes `colour` all but a small share of its pixels (fewer than ONE_COLOUR_STRAY_SHARE of them
-   * have a channel SEEN_STEP apart from it, over white or over black)? An area of stripes, a gradient or a two-tone fill does not (CD-157-2,
-   * P2); the single row of half-covered pixels along an edge of a plain area is no second colour (CD-159, Q3).
+   * have a channel SEEN_STEP apart from it, over white or over black)? An area of stripes, a gradient or a two-tone fill does not;
+   * the single row of half-covered pixels along an edge of a plain area is no second colour.
    */
   function isOneColour(image, mask, colour) {
     let [total, strays] = [0, 0];
@@ -362,14 +359,14 @@
     return out;
   }
 
-  /** The pixels any of `masks` holds, as a mask `length` long (CD-155-2). */
+  /** The pixels any of `masks` holds, as a mask `length` long. */
   function unionOf(masks, length) {
     const out = new Uint8Array(length);
     for (const mask of masks) for (let k = 0; k < length; k += 1) if (mask[k]) out[k] = 1;
     return out;
   }
 
-  /** The pixels `mask` holds that `other` does not, as a mask: a series' area is what it moves beyond its line and points (CD-155-2). */
+  /** The pixels `mask` holds that `other` does not, as a mask: a series' area is what it moves beyond its line and points. */
   function beyondOf(mask, other) {
     const out = new Uint8Array(mask.length);
     for (let k = 0; k < mask.length; k += 1) if (mask[k] && !other[k]) out[k] = 1;
@@ -384,7 +381,7 @@
   }
 
   /**
-   * How many of `pixels` lie further than `reach` from the EDGE of a series' marks (owner ruling 433.5): a pixel outside them by its distance
+   * How many of `pixels` lie further than `reach` from the EDGE of a series' marks: a pixel outside them by its distance
    * to their nearest pixel (`distances`), a pixel inside by its distance to the nearest pixel outside, less one (`inward`), so a pixel on their
    * border is 0 from the edge and one seen well inside them, through them, is far from it. `inward` may be null when no pixel lies inside.
    * With `clear` (one byte per pixel of `pixels`), each pixel within the reach is marked 0 there: what is left is clear of every edge read.
@@ -401,7 +398,7 @@
 
   /**
    * How far beyond its radius Chart.js strokes a point's border, in layout pixels: half the border width, since drawPoint strokes the
-   * point's path (`borderWidth > 0 && stroke()`) and a stroke is centred on its path (owner ruling 437.2). 0 where nothing is stroked: no
+   * point's path (`borderWidth > 0 && stroke()`) and a stroke is centred on its path. 0 where nothing is stroked: no
    * border, a point too small to draw, a picture (drawn with drawImage) or `pointStyle: false` (an empty path). PointElement.options
    * borderWidth, radius and pointStyle: published.
    */
@@ -431,7 +428,7 @@
   const drawsLine = (meta) => !!(meta.dataset && meta.controller && meta.controller.options && meta.controller.options.showLine);
 
   /**
-   * How far a value's place lies from a line drawn over it, along the value axis, in layout pixels (owner ruling 433.2): on a radar, from
+   * How far a value's place lies from a line drawn over it, along the value axis, in layout pixels: on a radar, from
    * that series' point on the same axis; on a cartesian chart, from the over line's value-axis position at the value's index-axis position,
    * taken straight between its points (exact at shared categories). null where the over line has no place there.
    */
@@ -455,8 +452,8 @@
   }
 
   /**
-   * The vertical tilt of a line drawn over a value, as the cosine that turns an upright distance into the distance across the line (owner
-   * ruling 442.3): the smallest cosine of the over line's segments that hold the value's position along the index axis (one inside a span,
+   * The vertical tilt of a line drawn over a value, as the cosine that turns an upright distance into the distance across the line:
+   * the smallest cosine of the over line's segments that hold the value's position along the index axis (one inside a span,
    * two at a vertex, one at an end), in screen pixels, `1 / sqrt(1 + slope squared)`. 1 for a radar, or where no tilted segment holds it.
    */
   function crossFactor(place, over, radial, valueAxisIsX) {
@@ -476,7 +473,7 @@
 
   /**
    * The 8-connected groups of the pixels `mask` holds inside `box` ({ x0, y0, x1, y1 }, the end exclusive; the mask is `w` pixels wide):
-   * each group's longest bounding side in pixels (owner ruling 442.2). `label` is 0 where no group, else an index into `sides`.
+   * each group's longest bounding side in pixels. `label` is 0 where no group, else an index into `sides`.
    */
   function groupSides(mask, w, box) {
     const [bw, bh] = [box.x1 - box.x0, box.y1 - box.y0];
@@ -513,7 +510,7 @@
 
   /**
    * For each of `places` (layout pixels), the longest side of the longest group of `mask` pixels (over `rect`, in backing pixels) that has a
-   * pixel whose centre lies within `reaches[i]` of it; 0 where none does (CD-146, K2). Given a series' own footprint (drawn alone, cut to the
+   * pixel whose centre lies within `reaches[i]` of it; 0 where none does. Given a series' own footprint (drawn alone, cut to the
    * plot), this is how long a mark that place can make inside the plot: a dot centred on the plot's corner makes only a quarter of itself.
    */
   function ownGroupSides(mask, rect, places, reaches, ratio) {
@@ -539,7 +536,7 @@
 
   /**
    * The shortest on-length of a dash pattern, in layout pixels: the even-index entries of `dash` over 0. Infinity when the series has no
-   * dash (owner ruling 445.1): a speck of a dashed series is a mark once it is as long as one of its own dashes, so a plain dashed line is seen.
+   * dash: a speck of a dashed series is a mark once it is as long as one of its own dashes, so a plain dashed line is seen.
    */
   function ownDashLength(dash) {
     const ons = Array.isArray(dash) ? dash.filter((v, n) => n % 2 === 0 && isFiniteNumber(v) && v > 0) : [];
@@ -549,11 +546,11 @@
   /**
    * How many of `places` (layout pixels) show a mark: a pixel of `mask` (over `rect`, in backing pixels) whose centre lies within that
    * place's reach (`reaches[i]`, backing pixels) and no further from it than from any other place whose reach holds the pixel, a tie being
-   * within NEAREST_TIE_PIXELS (owner ruling 439.1). Two passes over each place's reach: the nearest distance of each pixel, then the count.
+   * within NEAREST_TIE_PIXELS. Two passes over each place's reach: the nearest distance of each pixel, then the count.
    * A pixel is a mark for a place only when the group of mask pixels it belongs to measures at least that place's speck length across its
-   * longest side (owner rulings 442.2 and 445.1): a speck shorter than that is no mark. `specks[i]` is the place's reach, or the series' own
+   * longest side: a speck shorter than that is no mark. `specks[i]` is the place's reach, or the series' own
    * shortest dash where it has one and that is shorter; it defaults to the reaches.
-   * `uncut` is { mask, at } (the far-edge rule, CD-138-4d): a place whose `at` is true is read on `uncut.mask` and its groups, the series'
+   * `uncut` is { mask, at } (the far-edge rule): a place whose `at` is true is read on `uncut.mask` and its groups, the series'
    * shown pixels before the cut made for the edges of the lines drawn over it, in place of `mask`.
    */
   function markedPlaces(mask, rect, places, reaches, ratio, specks = reaches, uncut = null) {
@@ -562,7 +559,7 @@
 
   /**
    * How many pixels of `mask` (over `rect`, in backing pixels) have their centre within `reach` of `place` (layout pixels): the pixels
-   * a value's mark or its series' own mark has in its reach (CD-149, L5).
+   * a value's mark or its series' own mark has in its reach.
    */
   function pixelsBetween(mask, rect, place, inner, outer, ratio) {
     const [cx, cy] = [place.x * ratio - rect.x, place.y * ratio - rect.y];
@@ -606,7 +603,7 @@
 
   /**
    * The opacity a colour string is drawn with, 0 to 1, read from the string itself (hex, rgb, rgba, hsl, hsla in the comma or the slash form,
-   * a name, `transparent`); null where it cannot be read (a gradient, a pattern, a function, a spelling not listed) (CD-157-2, P1).
+   * a name, `transparent`); null where it cannot be read (a gradient, a pattern, a function, a spelling not listed).
    */
   function alphaOfColour(colour) {
     if (typeof colour !== "string") return null;
@@ -647,7 +644,7 @@
   /**
    * What share of a value's drawn circle (radius `valueRadius`) lies inside a cover's drawn circle (radius `coverRadius`), their centres
    * `apart` apart, in layout pixels. 1 where the cover's circle holds the whole of it; a value with no drawn radius is held where its centre
-   * lies inside the cover (CD-159, owner ruling 480, Q-B).
+   * lies inside the cover.
    */
   function shareUnder(valueRadius, coverRadius, apart) {
     if (apart + valueRadius <= coverRadius + FLOAT_SLACK) return 1;
@@ -656,7 +653,7 @@
   }
 
   /**
-   * What share of a value's drawn circle (radius `valueRadius`, centred on `place`) the strokes of a point drawn as lines cover (CD-161, R2). The
+   * What share of a value's drawn circle (radius `valueRadius`, centred on `place`) the strokes of a point drawn as lines cover. The
    * strokes are as Chart.js 4.5.1's drawPoint draws them: `cross` two lines through the point's centre at right angles, `crossRot` the same
    * turned by 45 degrees, `line` one line through it and `dash` one line from its centre outwards, each as long as the point's `radius` out
    * from the centre and as wide as its `borderWidth`, turned by its `rotation` (degrees). The share is read on a grid of STROKE_GRID_STEPS
@@ -683,11 +680,11 @@
   }
 
   /**
-   * How strong a round point is over a value, read part by part (CD-161-2, seat ruling 484-1; the ring drawn where Chrome draws it, CD-161-3,
-   * seat ruling 487-1). Chart.js 4.5.1's drawPoint fills a circle of the point's `radius` and strokes its border centred on that circle's edge, so
+   * How strong a round point is over a value, read part by part, with the ring drawn where Chrome draws it.
+   * Chart.js 4.5.1's drawPoint fills a circle of the point's `radius` and strokes its border centred on that circle's edge, so
    * the fill covers the disc inside `radius` and the border covers the ring from |`radius` minus half the border| to `radius` plus half the
    * border. The value therefore lies in up to three parts: where the fill alone paints (the fill's opacity), where the fill and the border both
-   * paint (the two joined, 1 minus what each lets through: ruling 480) and where the border alone paints (the border's opacity). Where half the
+   * paint (the two joined, 1 minus what each lets through) and where the border alone paints (the border's opacity). Where half the
    * border is wider than the radius the disc between the fill and the ring is bare (opacity 0), as Chrome draws it. Each part's area within the value's drawn circle is read
    * on a grid of STROKE_GRID_STEPS midpoints across the value's diameter. The strength returned is the highest opacity that parts of at least that
    * opacity reach over at least half of a base: the whole value where `byValue` (so the value is hidden where parts of SEE_THROUGH_COVER_ALPHA
@@ -748,7 +745,7 @@
   }
 
   /**
-   * The parts of a series' point that cover a value (CD-161, R1, R2; CD-161-2, R6): each with the opacity it is drawn at and the share of the
+   * The parts of a series' point that cover a value: each with the opacity it is drawn at and the share of the
    * value's drawn circle it holds. A point drawn as a circle is ONE cover: it holds the value by its whole drawn circle, and its opacity is its
    * strength read part by part over the value (roundCoverStrength). A point drawn as lines is its strokes, at its border's opacity, holding the
    * share its strokes cover. Any other style is its drawn circle at its fill's opacity. null where a colour that matters cannot be read.
@@ -771,8 +768,7 @@
   }
 
   /**
-   * How strong the series drawn over a value are, joined (CD-157-2, P1; owner ruling 476; CD-159, owner ruling 480; CD-161, owner ruling 480 and
-   * rulings 482-A and 482-B). Every point of a series drawn over the value whose drawn circle overlaps the value's drawn circle is a cover of it
+   * How strong the series drawn over a value are, joined. Every point of a series drawn over the value whose drawn circle overlaps the value's drawn circle is a cover of it
    * (a series the call has said does not show is one too, where it paints at all: `paints`), and its parts (partsOf) are read FIRST, whatever its
    * `pointStyle`. A part under SEE_THROUGH_COVER_ALPHA never hides a value and never makes it a thin edge, alone or joined with others: where
    * every part is that faint the answer is 0, and otherwise the faint ones are left out. Of the rest, those that hold enough of the value's
@@ -794,7 +790,7 @@
         const own = partsOf(place, q, options);
         if (own === null) return null;
         // `trace.strokes` tells the caller that strokes are among the covers: they cut the value into pieces that its marks must not be asked
-        // to span (CD-161, R2).
+        // to span.
         if (trace && own.some((part) => part.kind === "stroke" && part.share > 0)) trace.strokes = true;
         parts.push(...own.filter((part) => part.share > 0));
       }
@@ -816,9 +812,8 @@
 
   /**
    * How far each of a series' values reaches, in backing pixels: Chart.js's point as drawn (at least its default radius) plus the line's width
-   * of the value's place (a series with fewer than two drawn values draws no line segment, so its line's width adds nothing: CD-144, J3). The
-   * tip rule reads each value's marks within this reach (owner ruling 433.4), and the clear-out of a hidden value reads the pixels within it
-   * (CD-157-2).
+   * of the value's place (a series with fewer than two drawn values draws no line segment, so its line's width adds nothing). The
+   * tip rule reads each value's marks within this reach, and the clear-out of a hidden value reads the pixels within it.
    */
   function reachesOf(meta, mine, ratio) {
     const width = mine.line && meta.dataset && meta.dataset.options && isFiniteNumber(meta.dataset.options.borderWidth) ? meta.dataset.options.borderWidth : 0;
@@ -828,7 +823,7 @@
 
   /**
    * Set in `target` every pixel of `mask` (over `rect`, in backing pixels) whose centre lies within `reach` of `place` (layout pixels): the
-   * pixels pixelsNear counts (CD-153, M3).
+   * pixels pixelsNear counts.
    */
   function markNear(target, mask, rect, place, reach, ratio) {
     const [cx, cy] = [place.x * ratio - rect.x, place.y * ratio - rect.y];
@@ -846,7 +841,7 @@
 
   /**
    * Clear in `target` every pixel (over `rect`, in backing pixels) whose centre lies within `reach` of `place` (layout pixels): the pixels
-   * markNear sets, without asking what shows (CD-157-2, P6: a value a strong cover hides keeps no mark).
+   * markNear sets, without asking what shows (a value a strong cover hides keeps no mark).
    */
   function clearNear(target, rect, place, reach, ratio) {
     const [cx, cy] = [place.x * ratio - rect.x, place.y * ratio - rect.y];
@@ -861,7 +856,7 @@
   }
 
   /**
-   * Does any one mark of this series keep at least MARK_SHOWN_SHARE of its own pixels on the chart (CD-166-2, seat ruling 499-1)? `footprint`
+   * Does any one mark of this series keep at least MARK_SHOWN_SHARE of its own pixels on the chart? `footprint`
    * is what its line and points (a bar series: its bars) move drawn alone and `shown` the ones of those that move on the chart, both masks
    * over `rect` in backing pixels. No further drawing is made: each pixel of the footprint is given to one mark, by Chart.js's own places.
    * A bar: the rectangle it is in, else the nearest. A point: the point whose drawn circle (and one pixel) holds it. The line between two
@@ -1007,7 +1002,7 @@
   }
 
   /**
-   * How much of a piece of text's height shows (seat decision R27, register 429): of the rows of pixels the text moves alone (`alone`, over a
+   * How much of a piece of text's height shows: of the rows of pixels the text moves alone (`alone`, over a
    * rectangle `w` wide), the share in which at least half of what it moves alone still moves on the chart (`seen`). A word whose top half is
    * painted over keeps under half of its rows by this count, even where its lower half holds over half of its pixels.
    */
@@ -1060,11 +1055,11 @@
    * `positional` is true only if drawn inside its box (TEXT_SLACK either way; a rotated axis title has no place to test, so it is matched by
    * its words). The place is where the text lands on the canvas: fillText's point taken through the context's transform (getTransform, in
    * backing pixels) and divided by `ratio`, backing pixels per layout pixel. Chart.js draws a title at (0, 0) after moving the context to
-   * the title's place (CD-130a W1, CD-130d T1: tested raw, a title anywhere but the canvas's top-left corner was never met). The shadow comes
+   * the title's place (tested raw, a title anywhere but the canvas's top-left corner was never met). The shadow comes
    * off whatever happens.
    * - `only` false: that text is LEFT OUT and everything else is drawn (what it moves on the chart).
    * - `only` true: that text is the ONLY thing drawn (every other piece of text, and every fill, stroke, rectangle and image, is silenced),
-   *   which is what it moves ALONE (owner ruling 425).
+   *   which is what it moves ALONE.
    * @returns {number} How many pieces of the thing's text were met
    */
   function withText(ctx, { box, lines, positional, only, ratio = 1 }, redraw) {
@@ -1105,10 +1100,10 @@
   /**
    * Run `redraw` with every dataset in `all` left out except `keep` ({ meta, item, lineOnly, noPoints }: a series, or one segment of a pie or
    * doughnut by its index; null keeps none), and with the legend, the titles and every scale left out too (chart.boxes, published: each box's
-   * draw is shadowed, and a scale's own draw methods, which its layers call). This is "drawn alone" (owner ruling 425). With `lineOnly` the
+   * draw is shadowed, and a scale's own draw methods, which its layers call). This is "drawn alone". With `lineOnly` the
    * series' own fill is left out as well: Chart.js's Filler plugin draws a fill only for a series whose meta.$filler it finds, so that is set to
-   * null for the redraw (owner ruling 430.1: a series is held to what its line and points move). With `noPoints` its points' own draw is
-   * shadowed too, which leaves its line alone (CD-155-2, N7). Everything goes back in a `finally`: meta.visible, meta.data, meta.$filler and
+   * null for the redraw (a series is held to what its line and points move). With `noPoints` its points' own draw is
+   * shadowed too, which leaves its line alone. Everything goes back in a `finally`: meta.visible, meta.data, meta.$filler and
    * each own property.
    */
   function withDatasetsAlone(chart, all, keep, redraw) {
@@ -1166,12 +1161,12 @@
   // ---------------------------------------------------------------------
 
   /**
-   * Redraw the chart with ONE thing left out at a time and count the pixels that move (owner ruling 418, register: the picture decides "can
+   * Redraw the chart with ONE thing left out at a time and count the pixels that move (the picture decides "can
    * this be seen", the model everything else). In order, with the canvas put back exactly whatever happens:
    *   1. the animation test (element.$animations): a chart still animating is refused, before a pixel is read;
    *   2. the snapshot of the whole backing store (a canvas tainted by a cross-origin image refuses the read: nothing has been drawn yet);
    *   3. one plain chart.draw(): the canvas holds paint Chart.js did not draw when at least the floor of pixels move by SEEN_STEP against the
-   *      snapshot. Not "any pixel": Chart.js's own first frame omits an axis border that every later frame draws (measured, CD-126: the
+   *      snapshot. Not "any pixel": Chart.js's own first frame omits an axis border that every later frame draws (measured: the
    *      border is drawn at z 0 before the grid layer, at z 1, works out where it goes), at most 49 of 255 apart, where a seen paint is
    *      51 or more. A baseline taken after one plain draw would let that draw wipe a page's watermark and compare clean, so the snapshot is
    *      what the plain draw is compared with;
@@ -1221,7 +1216,7 @@
       return result;
     }
     // The floor, in backing pixels: SEEN_SHOWN_PIXELS shown square pixels, scaled by the larger of the backing pixels per shown pixel each way
-    // (owner ruling 1, register 420; ruling 5, register 417), so device pixel ratio and the size the page shows the canvas both move it.
+    // so device pixel ratio and the size the page shows the canvas both move it.
     const ratio = W / (chart.width > 0 ? chart.width : W);
     const box = typeof canvas.getBoundingClientRect === "function" ? canvas.getBoundingClientRect() : null;
     const factor = Math.max(box && box.width > 0 ? W / box.width : ratio, box && box.height > 0 ? H / box.height : ratio);
@@ -1231,11 +1226,11 @@
     const whole = { x: 0, y: 0, w: W, h: H };
     const describeCount = (count) => `leaving it out moves ${count} pixels, under the ${Math.ceil(floor)} that show as ${SEEN_SHOWN_PIXELS} shown square pixels`;
     const describeShare = (count, alone, least, what = "") => `moves ${count} pixels${what}, under ${Math.round(least * 100)}% of the ${alone} it moves drawn alone`;
-    // A name or title is seen when it moves the floor and at least NAME_SHARE_ALONE of what it moves alone (owner ruling 425.2, 425.3), and
-    // at least NAME_SHARE_ALONE of its rows keep half their pixels (seat decision R27, register 429).
+    // A name or title is seen when it moves the floor and at least NAME_SHARE_ALONE of what it moves alone, and
+    // at least NAME_SHARE_ALONE of its rows keep half their pixels.
     const nameSeen = (count, alone, rows) => count >= floor && count >= NAME_SHARE_ALONE * alone && rows >= NAME_SHARE_ALONE;
-    // How far, in whole backing pixels, a sliver may lie from the edge of the series it hugs: one shown pixel, rounded up (owner rulings 430.3
-    // and 433.1, seat decision 8: distances are whole backing pixels, so the reach is held in them too).
+    // How far, in whole backing pixels, a sliver may lie from the edge of the series it hugs: one shown pixel, rounded up
+    // (distances are whole backing pixels, so the reach is held in them too).
     const sliverReach = Math.ceil(SLIVER_SHOWN_PIXELS * factor - FLOAT_SLACK);
     // Which way a cartesian chart's values run, for the one-colour distance (ChartMeta.vScale, published).
     const valueAxisIsX = (meta) => !!(meta.vScale && meta.vScale.axis === "x");
@@ -1248,8 +1243,8 @@
       }
       // What each thing moves on the chart is counted where a pixel moves against BOTH the canvas as the PAGE holds it (`snapshot`) and this
       // call's own plain redraw (`base`). Against the page's canvas alone, a faint wash the page lays over the chart (under the 51 step the
-      // paint test above refuses at) adds its own levels to a faint series' and counts a series nobody can see (CD-130a P1); against the
-      // redraw alone, a faint veil the page paints over a faint series counts a series the page has all but hidden (CD-127a V5). Both, and
+      // paint test above refuses at) adds its own levels to a faint series' and counts a series nobody can see; against the
+      // redraw alone, a faint veil the page paints over a faint series counts a series the page has all but hidden. Both, and
       // neither is counted.
       const movedOnChart = (other, rect) => {
         const mask = new Uint8Array(rect.w * rect.h);
@@ -1264,7 +1259,7 @@
         return mask;
       };
       const all = chart.getSortedVisibleDatasetMetas();
-      // The rectangle a SERIES is read over (CD-149, owner ruling 463.1): the chart area grown on each side by the most any visible series'
+      // The rectangle a SERIES is read over: the chart area grown on each side by the most any visible series'
       // clip lets it out on that side, to the edge of the canvas where Chart.js does not clip that side. Chart.js draws a dot on an auto
       // scale's edge whole, across the axis line, so a series read over the plot alone is judged by the part of its dot inside it. Segments of
       // a pie or doughnut, text and names keep their own boxes (the plot, and their own).
@@ -1280,7 +1275,7 @@
       // a dot on the plot's edge is judged whole. How far a pixel inside the chart area lies from the edge of another series is still measured
       // on the chart area alone, with that series cut to it, as it was before a series was read past the chart area: there the plot's edge is
       // where the picture of the plot ends, not an edge of that series, so a line that runs out through the plot's edge has no edge there.
-      // A pixel outside the chart area is measured against the whole of the other series (CD-150).
+      // A pixel outside the chart area is measured against the whole of the other series.
       const insidePlot = drawArea.x === plot.x && drawArea.y === plot.y && drawArea.w === plot.w && drawArea.h === plot.h ? null : new Uint8Array(drawArea.w * drawArea.h);
       if (insidePlot) {
         for (let y = Math.max(0, plot.y - drawArea.y); y < Math.min(drawArea.h, plot.y - drawArea.y + plot.h); y += 1) {
@@ -1296,7 +1291,7 @@
         for (let k = 0; k < whole.length; k += 1) if (insidePlot[k]) whole[k] = within[k];
         return whole;
       };
-      // The canvas with every dataset, the legend, the titles and the scales left out: what "alone" is counted against (owner ruling 425.1).
+      // The canvas with every dataset, the legend, the titles and the scales left out: what "alone" is counted against.
       let clear;
       withDatasetsAlone(chart, all, null, () => {
         chart.draw();
@@ -1314,10 +1309,10 @@
       // Each series' own line and points, as a mask over the plot (what it moves drawn alone, its fill left out), in the order drawn over the
       // ones after it: getSortedVisibleDatasetMetas lists the series Chart.js draws last first, so each one is drawn over every one after it.
       const footprints = [];
-      // Every series drawn over the next one, in the same order, whether the call has said it shows or not: what covers a value (CD-161, R7).
+      // Every series drawn over the next one, in the same order, whether the call has said it shows or not: what covers a value.
       const coverList = [];
-      // Its values' places inside the plot, for the one-colour distance and the tip rule (owner rulings 433.2 and 433.4). A value on the plot's
-      // edge is inside it; its dot is read whole, over drawArea (463.1).
+      // Its values' places inside the plot, for the one-colour distance and the tip rule. A value on the plot's
+      // edge is inside it; its dot is read whole, over drawArea.
       const inPlot = (p) => p.x >= area.left - TEXT_SLACK && p.x <= area.right + TEXT_SLACK && p.y >= area.top - TEXT_SLACK && p.y <= area.bottom + TEXT_SLACK;
       for (const meta of all) {
         movedStep = pale.series.has(meta.index) ? PALE_STEP : SEEN_STEP;
@@ -1358,7 +1353,7 @@
         if (count < floor) {
           note(difference(`series ${meta.index} cannot be seen: ${describeCount(count)}`, "series-not-seen", { series: meta.index }));
           // A series the call says does not show still paints over the values under it, where it paints at all (drawn alone it moves at least the
-          // seen floor of pixels), so it is a cover of them (CD-161, R7). Whether it paints is read only if a value asks.
+          // seen floor of pixels), so it is a cover of them. Whether it paints is read only if a value asks.
           let paintsAlone = null;
           const paints = () => {
             if (paintsAlone === null) paintsAlone = movedPixels(clear, W, drawnAlone({ meta }, drawArea), drawArea, drawArea) >= floor;
@@ -1367,28 +1362,28 @@
           if (!ARC_TYPES.includes(meta.type)) coverList.push({ index: meta.index, meta, places: placesOf(meta).filter(inPlot), paints });
           continue;
         }
-        // What it moves alone, and its line and points: one more redraw where Chart.js fills under its line (owner ruling 430.1).
+        // What it moves alone, and its line and points: one more redraw where Chart.js fills under its line.
         const solo = drawnAlone({ meta }, drawArea);
         const filled = hasFill(meta);
         const lineAlone = filled ? drawnAlone({ meta, lineOnly: true }, drawArea) : solo;
         const footprint = movedMask(clear, W, lineAlone, drawArea, drawArea);
         const own = countOf(footprint);
-        // A series whose line and points move nothing alone (a fill with no line Chart.js draws) is held to its fill, as before 430.1.
+        // A series whose line and points move nothing alone (a fill with no line Chart.js draws) is held to its fill.
         const [kept, alone, what] = own > 0 ? [countOf(onChart, footprint), own, filled ? " of its line and points" : ""] : [count, movedPixels(clear, W, solo, drawArea, drawArea), ""];
         // Its line's width in backing pixels (LineElement options, published), for the one-colour sliver test below; 0 for a series with no line.
         const lineWidth = meta.dataset && meta.dataset.options && isFiniteNumber(meta.dataset.options.borderWidth) ? meta.dataset.options.borderWidth * ratio : 0;
         // Its filled area: the pixels it moves alone beyond its line and points. Its fill's own colour is the main colour of those pixels, as the
         // canvas drew it, whatever the option says (a `fill` with `above` or `below`, a gradient or a pattern draw another colour than
-        // `backgroundColor`: CD-155-2, N8); null where it has no area. It is read for the fill sentence's test of whether a series drawn over it
-        // covers its area (CD-153, M4; CD-155-2, N2).
+        // `backgroundColor`); null where it has no area. It is read for the fill sentence's test of whether a series drawn over it
+        // covers its area.
         const soloMask = filled ? movedMask(clear, W, solo, drawArea, drawArea) : null;
         const areaMask = filled ? beyondOf(soloMask, footprint) : null;
         const areaCount = filled ? countOf(areaMask) : 0;
         const fillColour = areaCount > 0 ? coreColour(solo, areaMask) : null;
         // Is its area one colour, drawn alone? A fill drawn over an area of stripes, a gradient or two tones hides nobody's area, since none of
-        // the plain colours it could be is the whole of it (CD-157-2, P2).
+        // the plain colours it could be is the whole of it.
         const areaOneColour = fillColour !== null && isOneColour(solo, areaMask, fillColour);
-        // Does it draw a line that a pixel shows? Its line, drawn alone with its points left out, moves at least one pixel (CD-155-2, N7: a line
+        // Does it draw a line that a pixel shows? Its line, drawn alone with its points left out, moves at least one pixel (a line
         // drawn in a clear colour moves none). One more redraw, made only where a sentence needs it.
         let lineMoves = null;
         const lineDrawn = () => {
@@ -1398,20 +1393,20 @@
         footprints.push({ index: meta.index, mask: footprint, colour: coreColour(lineAlone, footprint), lineWidth, filled, fillColour, areaMask, meta });
         Object.assign(footprints[footprints.length - 1], { type: meta.type, places: placesOf(meta).filter(inPlot), line: drawsLine(meta), axisX: valueAxisIsX(meta) });
         coverList.push(footprints[footprints.length - 1]);
-        // Does the picture show its filled area? (CD-149, owner ruling 463.2; CD-146's ruling 459.1 asked it only where the share failed.) A series
+        // Does the picture show its filled area? A series
         // with a fill and a line or points of its own shows its area where the AREA, what the series moves on the chart beyond its line and
         // points, keeps at least the same share of what it moves alone beyond them; unless a series drawn over it has a fill in the same colour,
-        // which covers its area in its own colour so that nobody can say whose it is (CD-149, L6). The area is asked by itself (CD-150): a fill
+        // which covers its area in its own colour so that nobody can say whose it is. The area is asked by itself: a fill
         // Chart.js resolves and draws clear moves nothing beyond the line, so it has no area to show, however much of the line shows.
         const current = footprints[footprints.length - 1];
         const wholeAlone = filled && own > 0 ? movedPixels(clear, W, solo, drawArea, drawArea) : 0;
         const [areaAlone, areaShown] = [wholeAlone - own, count - kept];
         // A series drawn over it covers its area where its fill is drawn in the same colour as this one's AND lies on this area: it moves at
-        // least AREA_COVER_SHARE of the pixels this area moves alone (CD-153, M4; CD-155-2, N2: a fill of the same colour somewhere else, or
-        // above a line the other lies below, covers none of it). Both colours are the ones the canvas drew (N8); a series with no area has none.
+        // least AREA_COVER_SHARE of the pixels this area moves alone (a fill of the same colour somewhere else, or
+        // above a line the other lies below, covers none of it). Both colours are the ones the canvas drew; a series with no area has none.
         const coversArea = (earlier) => earlier.filled && areaOneColour && current.fillColour !== null && earlier.fillColour !== null && sameColour(current.fillColour, earlier.fillColour) && countOf(areaMask, earlier.areaMask) >= AREA_COVER_SHARE * areaCount;
         const fillShows = filled && own > 0 && areaAlone > 0 && areaShown >= SEEN_SHARE_ALONE * areaAlone && !footprints.slice(0, -1).some(coversArea);
-        // How many of its line and points' pixels that show lie clear of the edge of every series drawn over it (owner ruling 472): a pixel
+        // How many of its line and points' pixels that show lie clear of the edge of every series drawn over it: a pixel
         // within one shown pixel of such an edge is a fringe, and it is not counted. The distances are kept on each series, as the sliver test
         // below keeps them.
         // It counts its line and points unless a list of other pixels is given (nothingClear below gives its filled area's).
@@ -1425,7 +1420,7 @@
           }
           return countOf(clearOfAll);
         };
-        // Does any one mark of it show (CD-166-2, seat ruling 499-1)? Its line, points or bars by anyMarkShows; its filled area is a mark too,
+        // Does any one mark of it show? Its line, points or bars by anyMarkShows; its filled area is a mark too,
         // held to the same share of what it moves alone, unless a series over it covers it in its own colour (coversArea above).
         // Where a fill of its own colour covers it, only the part of its area outside every such cover can be told apart, so only that part counts.
         const covers = filled ? footprints.slice(0, -1).filter(coversArea) : [];
@@ -1442,23 +1437,23 @@
         if (claims.covered && claims.covered.has(meta.index) && !nothingClear() && clearShown() + clearShown(areaShowing()) >= SEEN_SHARE_ALONE * own) result.shownClear.add(meta.index);
         const notSeen = () => difference(`series ${meta.index} cannot be seen: no one of its marks keeps ${Math.round(MARK_SHOWN_SHARE * 100)}% of the pixels it moves drawn alone, and nothing of it shows past a hairline`, "series-not-seen", { series: meta.index });
         if (kept < SEEN_SHARE_ALONE * alone) {
-          // A filled series whose line and points fail the share while its fill shows (CD-146, ruling 459.1): the picture hides its line and
+          // A filled series whose line and points fail the share while its fill shows: the picture hides its line and
           // not its area. `drawsLine` is whether it draws a line at all: with none (`showLine: false`, a line 0 wide, or a line drawn in a
-          // colour that moves no pixel) what the picture hides is its points (CD-149, L6; CD-155-2, N7). `someShown` is whether its line and
-          // points show at least the seen floor of pixels clear of the edge of every series drawn over it (owner ruling 472): the picture hides
+          // colour that moves no pixel) what the picture hides is its points. `someShown` is whether its line and
+          // points show at least the seen floor of pixels clear of the edge of every series drawn over it: the picture hides
           // them where they do not, and shows only part of them where they do.
           if (fillShows) {
             note(difference(`series ${meta.index} cannot be seen as a line: leaving it out ${describeShare(kept, alone, SEEN_SHARE_ALONE, what)}, but the whole series keeps ${count} of the ${wholeAlone} it moves drawn alone`, "series-fill-only", { series: meta.index, drawsLine: lineWidth > 0 && lineDrawn(), someShown: clearShown() >= floor }));
             continue;
           }
           // Under a tenth of the whole series shows, but that is "does not show" only where no one mark does AND nothing of it shows past a
-          // hairline. One mark that shows leaves only small parts, which the call drops and says nothing of (ruling 492); where only the
+          // hairline. One mark that shows leaves only small parts, which the call drops and says nothing of; where only the
           // second fails nothing is said.
           if (marksShow()) note(difference(`series ${meta.index} cannot be seen: leaving it out ${describeShare(kept, alone, SEEN_SHARE_ALONE, what)}`, "series-only-parts", { series: meta.index }));
           else if (nothingClear()) note(notSeen());
           continue;
         }
-        // Two series that draw the very same pixels are one picture (CD-127d R21: two identical red lines, each "seen" only through the
+        // Two series that draw the very same pixels are one picture (two identical red lines, each "seen" only through the
         // doubled edge of the other): the later one is refused as one.
         const key = hashImage(solo);
         if (alikes.has(key)) {
@@ -1472,9 +1467,9 @@
           note(notSeen());
           continue;
         }
-        // A sliver (owner rulings 430.3 and 433.5): every pixel this series shows on the chart, of its line and points, lies within one shown
+        // A sliver: every pixel this series shows on the chart, of its line and points, lies within one shown
         // pixel of the EDGE of the line and points of a series drawn over it. A fringe a fraction of a pixel wide counts whole by the share,
-        // and a reader sees one line; a line seen through another series' translucent marks, well inside them, is seen (433.5). What is left
+        // and a reader sees one line; a line seen through another series' translucent marks, well inside them, is seen. What is left
         // clear of every such edge is what the tip rule below counts as a mark.
         const seenOwn = own > 0 ? bothOf(onChart, footprint) : onChart;
         const shown = pixelsOf(seenOwn);
@@ -1484,10 +1479,10 @@
         const clearOfOthers = new Uint8Array(shown.length).fill(1);
         const overLines = [];
         let refused = false;
-        // The value of each place that lies under a series drawn over it, as how strong those covers are (owner rulings 476 and 480):
+        // The value of each place that lies under a series drawn over it, as how strong those covers are:
         // `strengths[i]` is the covers' joined opacity where points of a series drawn over it overlap the value's drawn circle and every one of them
         // has a colour that can be read (a matter of where the two are and how big, not of which pixels a faint cover moves),
-        // and null for any other value, which keeps the tests that do not read strength (CD-157-2, P1, P5, P6; CD-159). Read once, and only
+        // and null for any other value, which keeps the tests that do not read strength. Read once, and only
         // where a test below asks.
         let strengths = null;
         // `underStrokes[i]`: strokes (a cross, a line, a dash) are among the covers of value i.
@@ -1506,7 +1501,7 @@
           return strengths;
         };
         // Does every pixel of this series that shows lie by a value that is judged by its cover's strength? Those values do not count as a thin
-        // edge along that cover (CD-157-2, P5): they are put back or not by the put-back below.
+        // edge along that cover: they are put back or not by the put-back below.
         const shownOnlyByCoveredValues = () => {
           const reach = reachesOf(meta, mine, ratio);
           const judged = strengthsOf();
@@ -1526,7 +1521,7 @@
           else beyondEdge(shown, earlier.mask, earlier.distances, earlier.inward, sliverReach, clearOfOthers);
           if (beyondEdge(shown, earlier.mask, earlier.distances, earlier.inward, sliverReach, clearOfEdges) === 0 && !shownOnlyByCoveredValues()) {
             // Its line and points are all a sliver beside the other series'; where its filled area shows, that is what the picture shows
-            // of it (CD-149, owner ruling 463.2).
+            // of it.
             if (fillShows) note(difference(`series ${meta.index} cannot be seen as a line apart from series ${earlier.index}: every pixel of it that shows lies within ${SLIVER_SHOWN_PIXELS} shown pixel of the edge of series ${earlier.index}'s line and points, but its filled area shows`, "series-fill-only", { series: meta.index, drawsLine: lineWidth > 0 && lineDrawn() }));
             else note(difference(`series ${meta.index} cannot be seen apart from series ${earlier.index}: every pixel of it that shows lies within ${SLIVER_SHOWN_PIXELS} shown pixel of the edge of series ${earlier.index}'s line and points`, "series-thin-edge", { series: meta.index, other: earlier.index }));
             refused = true;
@@ -1534,14 +1529,14 @@
           }
           if (!(earlier.lineWidth > 0) || !sameColour(mine.colour, earlier.colour)) continue;
           // In the colour of a line drawn over it, the two draw one band with no gap until they lie that line's width plus one shown pixel
-          // apart (owner ruling 433.2; CD-130d R25, CD-132 G3: two red 3 px lines 3.2 px apart are one band). A line or radar series is held
-          // to that at each value, by Chart.js's own places, which a whole-pixel distance cannot tell apart (CD-132 read 4 at 3.2, 3.5 and 4.0
+          // apart (two red 3 px lines 3.2 px apart are one band). A line or radar series is held
+          // to that at each value, by Chart.js's own places, which a whole-pixel distance cannot tell apart (it read 4 at 3.2, 3.5 and 4.0
           // px apart alike); it is refused when fewer than half of its values are told apart.
           const need = Math.ceil(earlier.lineWidth + factor - FLOAT_SLACK);
           if (LINE_TYPES.includes(mine.type) && LINE_TYPES.includes(earlier.type) && earlier.line && earlier.places.length > 0 && mine.places.length > 0) {
             const radial = mine.type === "radar";
             const apart = mine.places.filter((place) => {
-              // Across the line, not upright (owner ruling 442.3): a steep line is closer than the upright gap says.
+              // Across the line, not upright: a steep line is closer than the upright gap says.
               const gap = valueGap(place, earlier, radial, mine.axisX);
               return gap === null || gap * crossFactor(place, earlier, radial, mine.axisX) * ratio >= need - FLOAT_SLACK;
             }).length;
@@ -1560,10 +1555,10 @@
           }
         }
         if (refused) continue;
-        // The bar rule (owner ruling 442.1): a bar series is refused when fewer than half of its counted bars show. A bar is counted when its
+        // The bar rule: a bar series is refused when fewer than half of its counted bars show. A bar is counted when its
         // rectangle (BarElement x, y, base, width, height: published) is at least one shown pixel along its value axis, so a bar of 0 or a
         // null is not counted. A bar shows when a group of its own mark pixels (shown, clear of the edges of every series drawn over it) lies
-        // inside its rectangle and measures at least BAR_REACH_POINTS shown pixels across its longest side (register 443: Chart.js's default
+        // inside its rectangle and measures at least BAR_REACH_POINTS shown pixels across its longest side (Chart.js's default
         // point radius, the floor the point reach uses); a bar seen whole shows, a speck or sliver of one does not.
         if (mine.type === "bar") {
           const barMarks = new Uint8Array(drawArea.w * drawArea.h);
@@ -1593,22 +1588,22 @@
           continue;
         }
         if (!MARKED_TYPES.includes(mine.type) || mine.places.length === 0) continue;
-        // The tip rule (owner ruling 433.4): a mark of it shows at under half of its values. A mark is a pixel of it that shows, clear of the
+        // The tip rule: a mark of it shows at under half of its values. A mark is a pixel of it that shows, clear of the
         // edges of the series drawn over it (so a fringe on another line is no mark, and a line that parts from another at one value shows
-        // at that value only: CD-132 G2), within its point as Chart.js draws it (radius plus half its border, at least Chart.js's default
-        // radius of 3: ruling 437.2) plus its line's width of the value's place. A ring drawn by a wide border round a small radius is a mark.
+        // at that value only), within its point as Chart.js draws it (radius plus half its border, at least Chart.js's default
+        // radius of 3) plus its line's width of the value's place. A ring drawn by a wide border round a small radius is a mark.
         // A speck in a dash's or a bar's gap that falls that close to a value's place counts as a mark there. A pixel within reach of several
-        // values counts only for the one nearest it, or for each one equally near (ruling 439.1): crowded values cannot share one sliver.
+        // values counts only for the one nearest it, or for each one equally near: crowded values cannot share one sliver.
         const marks = new Uint8Array(drawArea.w * drawArea.h);
         shown.forEach((k, n) => {
           if (clearOfEdges[n]) marks[k] = 1;
         });
         const width = mine.line && meta.dataset && meta.dataset.options && isFiniteNumber(meta.dataset.options.borderWidth) ? meta.dataset.options.borderWidth : 0;
-        // A speck must be as long as the reach, or as the series' own shortest dash where it has one and that is shorter (ruling 445.1).
-        // A series with fewer than two drawn values draws no line segment, so its line's width adds nothing to the reach of its one value (CD-144, J3).
+        // A speck must be as long as the reach, or as the series' own shortest dash where it has one and that is shorter.
+        // A series with fewer than two drawn values draws no line segment, so its line's width adds nothing to the reach of its one value.
         const reaches = reachesOf(meta, mine, ratio);
         const ownDash = ownDashLength(meta.dataset && meta.dataset.options ? meta.dataset.options.borderDash : null) * ratio;
-        // The far-edge rule (CD-138-4d, owner ruling 447): a thin line that runs beside a line drawn over it is cut into pieces by that
+        // The far-edge rule: a thin line that runs beside a line drawn over it is cut into pieces by that
         // line's edge cut, and no piece is as long as the reach. At a value where this line's far edge lies at least FAR_EDGE_SHOWN_PIXELS
         // beyond the edge of every cartesian line drawn over it (the distance across, valueGap times crossFactor, plus half the difference
         // of the two widths), its marks and their group lengths are read before the cut made for those lines' edges; the cut made for any
@@ -1629,12 +1624,12 @@
           }
           return met;
         });
-        // A value's speck is no longer than the series' own mark there, drawn alone (CD-146, K2; at every value since CD-149, L1). That holds
+        // A value's speck is no longer than the series' own mark there, drawn alone (at every value). That holds
         // where the series' own mark at the value IS its point: a series with no line, or with fewer than two drawn values (so no line
         // segment). A dot or dash the series draws shorter than the reach (a point 2 pixels across, a dash) can then make a mark, and so can
         // a dot the edge of the area it is read over cuts. Where the series makes no mark there, the reach stands. The series' own mark is
         // read alone with one threshold and on the chart with another, so a whole dot can read one backing pixel shorter on the chart than
-        // alone: the cap allows that pixel, as the dash cap does (CD-147).
+        // alone: the cap allows that pixel, as the dash cap does.
         const ownSides = ownGroupSides(mine.mask, drawArea, mine.places, reaches, ratio);
         const markIsPoint = !mine.line || placesOf(meta).length < 2;
         const specks = reaches.map((reach, i) => Math.min(reach, ownDash - OWN_DASH_SLACK_PIXELS, markIsPoint && ownSides[i] > 0 ? ownSides[i] - OWN_DASH_SLACK_PIXELS : Infinity));
@@ -1644,22 +1639,21 @@
           shownMask[k] = 1;
         });
         // A value that the series drawn over it leaves most of keeps the pixels of it that show as marks: nothing of it is hidden, and the edge
-        // cut would take a whole small dot that only touches a dot beside it (CD-153, M3). `overlap` is how many of the value's own pixels near
+        // cut would take a whole small dot that only touches a dot beside it. `overlap` is how many of the value's own pixels near
         // its place a series drawn over it also moves, drawn alone. It is put back where every own pixel near it shows and the cover does not
-        // move them all (a dot wholly under a cover of its own size shows through it and is hidden: CD-155-2, N4), or where the cover moves none
+        // move them all (a dot wholly under a cover of its own size shows through it and is hidden), or where the cover moves none
         // of them, or at most TOUCH_OVERLAP_PIXELS of a point no wider than NARROW_POINT_SHOWN_PIXELS shown pixels (two dots that touch share
-        // a pixel or two, and a value is not hidden by that: N6).
-        // Where a value lies wholly or almost wholly under points of the series drawn over it, owner rulings 476 and 480 decide alone (CD-157-2,
-        // P1 and P6; CD-159): it is put back where the covers' joined strength is under SEE_THROUGH_COVER_ALPHA, so that faint covers of any size
+        // a pixel or two, and a value is not hidden by that).
+        // Where a value lies wholly or almost wholly under points of the series drawn over it, the covers' strength
+        // decides alone: it is put back where the covers' joined strength is under SEE_THROUGH_COVER_ALPHA, so that faint covers of any size
         // show the value through them. At or over it the value is hidden whatever the sizes and the zoom: it is not put back, and the marks it
         // already holds within its own drawn circle (pixels clear of every cover's edge, seen well inside a cover of its own size or larger) are
         // cleared, so that nothing of it counts as shown. Only its own circle is cleared, never its whole reach: a line through the value and
-        // the values beside it keep their marks (CD-159, Q1).
+        // the values beside it keep their marks.
         const judged = coverList.length > 1 ? strengthsOf() : [];
         const coveredOwn = bothOf(mine.mask, unionOf(footprints.slice(0, -1).map((over) => over.mask), mine.mask.length));
         // A line shows between the dots drawn over its values where its own colour shows on the segment just outside the covers' drawn circles
-        // (LINE_BAND_PIXELS past each one's drawn radius, on either side): the value's point is still hidden, but the line is marked there
-        // (CD-161, R3, owner ruling 482-A).
+        // (LINE_BAND_PIXELS past each one's drawn radius, on either side): the value's point is still hidden, but the line is marked there.
         const lineShowsPast = (place) => {
           if (!mine.line || placesOf(meta).length < 2) return false;
           let count = 0;
@@ -1672,7 +1666,7 @@
           }
           return count >= floor;
         };
-        // Values marked by a rule of their own and not by a group of marks: the line outside the covers (R3) and the pieces strokes leave (R2).
+        // Values marked by a rule of their own and not by a group of marks: the line outside the covers and the pieces strokes leave.
         const lineMarked = new Array(mine.places.length).fill(false);
         mine.places.forEach((place, i) => {
           const ownNear = pixelsNear(mine.mask, drawArea, place, reaches[i], ratio);
@@ -1681,7 +1675,7 @@
             if (judged[i] < SEE_THROUGH_COVER_ALPHA) {
               markNear(marks, shownMask, drawArea, place, reaches[i], ratio);
               // Strokes cut a value they leave seen into pieces none of which need be as long as its reach: it is marked where at least the seen
-              // floor of its own pixels show within its drawn circle (CD-161, R2).
+              // floor of its own pixels show within its drawn circle.
               if (underStrokes[i] && pixelsNear(shownMask, drawArea, place, place.drawn * ratio, ratio) >= floor) lineMarked[i] = true;
             } else {
               clearNear(marks, drawArea, place, place.drawn * ratio, ratio);
@@ -1700,9 +1694,9 @@
           if (marked) flags[i] = true;
         });
         // A dot the edge of the area cuts is a mark only if the mark pixels within its reach are at least MARKED_SHARE of the series' own pixels
-        // there: a strip a pixel wide along the edge has the length of the dot's quarter and not its area (CD-149, L5). The numerator is the
+        // there: a strip a pixel wide along the edge has the length of the dot's quarter and not its area. The numerator is the
         // dot's own shown pixels, not the mark pixels: marks also drops each shown pixel within one shown pixel of the edge of a series drawn
-        // over it, which takes far more than a shallow bite (CD-151, M1).
+        // over it, which takes far more than a shallow bite.
         const cutByArea = (place, reach) => place.x * ratio - drawArea.x - reach < 0 || place.y * ratio - drawArea.y - reach < 0 || place.x * ratio - drawArea.x + reach > drawArea.w || place.y * ratio - drawArea.y + reach > drawArea.h;
         mine.places.forEach((place, i) => {
           if (!flags[i] || !markIsPoint || !cutByArea(place, reaches[i])) return;
@@ -1710,11 +1704,11 @@
         });
         const marked = flags.filter(Boolean).length;
         if (marked <MARKED_SHARE * mine.places.length) {
-          // Its filled area shows where the whole series passes the share (CD-149, ruling 463.2): that is what the picture shows of it, and
+          // Its filled area shows where the whole series passes the share: that is what the picture shows of it, and
           // `someShown` says whether the marks of it that show clear of the edge of every series drawn over it are at least the seen floor of
-          // pixels (owner rulings 469 and 472). A series that draws no line (`showLine` false, a line 0 wide, or a line that moves no pixel)
-          // is a series of points, and the picture shows fewer than half of them (CD-149, ruling 463.3); one point has no half, so a series
-          // of one point is told only parts of it show (CD-153, M5).
+          // pixels. A series that draws no line (`showLine` false, a line 0 wide, or a line that moves no pixel)
+          // is a series of points, and the picture shows fewer than half of them; one point has no half, so a series
+          // of one point is told only parts of it show.
           const widthOption = meta.dataset && meta.dataset.options ? meta.dataset.options.borderWidth : undefined;
           const drawsALine = mine.line && !(isFiniteNumber(widthOption) && widthOption <= 0) && lineDrawn();
           if (fillShows) note(difference(`series ${meta.index} cannot be seen as a line: a mark of it shows at ${marked} of its ${mine.places.length} values, under half, but its filled area shows`, "series-fill-only", { series: meta.index, drawsLine: lineWidth > 0 && lineDrawn(), someShown: countOf(marks) >= floor, rule: "half" }));
@@ -1773,7 +1767,7 @@
           note(difference(`the name of axis ${index} cannot be seen: ${why}`, "axis-name-not-seen", { item: index }));
         });
       }
-      // The titles the words name (owner ruling 425.3): the chart title and each axis title, as a legend entry is counted. An unseen one is
+      // The titles the words name: the chart title and each axis title, as a legend entry is counted. An unseen one is
       // left out of the words, not refused. chartjs-drawn.js says which to look at and where each one is.
       for (const title of Array.isArray(claims.titles) ? claims.titles : []) {
         const edges = title.box;

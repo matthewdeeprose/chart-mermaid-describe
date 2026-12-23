@@ -81,7 +81,7 @@
 
   /**
    * The cutout Chart.js 4.5.1 uses when none is set: a pie draws a whole disc, a doughnut a ring with a hole half the radius.
-   * Measured (CD-112d): a doughnut with no cutout drew an inner radius of 74.5 against an outer of 149.
+   * Measured: a doughnut with no cutout drew an inner radius of 74.5 against an outer of 149.
    */
   const DEFAULT_CUTOUT = Object.freeze({ pie: 0, doughnut: "50%" });
 
@@ -101,16 +101,16 @@
   const RADIUS_SPELLING = /^(\d+(?:\.\d+)?)%$/;
 
   /**
-   * The limits only a pie or doughnut has (owner ruling 5, register 398). Each was measured in Chart.js 4.5.1 on a 300 px
-   * canvas, and each is a judgement, because a config does not hold the canvas size (register 393, ruling 2, for the
-   * cutout bounds). The opacity floor and the padding limit every type shares are not here: they are chartjs-read.js's
+   * The limits only a pie or doughnut has. Each was measured in Chart.js 4.5.1 on a 300 px
+   * canvas, and each is a judgement, because a config does not hold the canvas size.
+   * The opacity floor and the padding limit every type shares are not here: they are chartjs-read.js's
    * FLOORS.OPACITY and LIMITS.PADDING, read by name.
    * - a hole above 0 and below CUTOUT_MIN_PERCENT is a dot that looks like a pie; above CUTOUT_MAX_PERCENT and below
-   *   WHOLE_PERCENT the ring is too thin to hold a segment colour (CD-113d D1, D2);
+   *   WHOLE_PERCENT the ring is too thin to hold a segment colour;
    * - a ring (radius share times ring share) thinner than RING_MIN_PERCENT of the chart's radius has no visible segment;
    * - a radius under RADIUS_MIN_PERCENT is a few pixels across;
    * - rotation, spacing, offset and border width are in pixels or degrees, and beyond these limits a segment is cut,
-   *   drawn as an outline or pushed off the canvas (CD-113d D5, D6, D9).
+   *   drawn as an outline or pushed off the canvas.
    */
   const RING_LIMITS = Object.freeze({
     WHOLE_PERCENT: 100,
@@ -130,7 +130,7 @@
   const ACCESSOR = Object.freeze({ state: STATE.ACCESSOR });
 
   /**
-   * The places Chart.js 4.5.1 reads an arc option from, named by where they sit in the config (measured, CD-114d).
+   * The places Chart.js 4.5.1 reads an arc option from, named by where they sit in the config (measured).
    * The dataset's own `datasets.<type>` entry sits between the dataset and `options.datasets.<type>`.
    */
   const PLACE = Object.freeze({
@@ -145,7 +145,7 @@
   });
 
   // The four places a controller option (cutout, circumference, rotation, radius, clip) is read, in the order Chart.js
-  // takes them: the first one that holds anything but `undefined` wins, and `null` wins too (measured, CD-114d).
+  // takes them: the first one that holds anything but `undefined` wins, and `null` wins too (measured).
   const CONTROLLER_PLACES = Object.freeze([PLACE.OWN, PLACE.DATASET_NESTED, PLACE.OPTIONS_DATASET, PLACE.OPTIONS]);
   const EVERY_PLACE = Object.freeze(Object.values(PLACE));
 
@@ -225,7 +225,7 @@
   /**
    * A dataset with no `type` takes the chart's own type, so only an explicit other type fails. A pie's dataset must be a
    * pie and a doughnut's a doughnut: Chart.js draws a doughnut dataset in a pie chart as a ring, and a pie dataset in a
-   * doughnut chart as a whole disc (measured, CD-112d).
+   * doughnut chart as a whole disc (measured).
    */
   const isOwnTypeDataset = (ds, type) => ds.type === undefined || ds.type === type;
 
@@ -265,7 +265,7 @@
 
   /**
    * The eight places an arc option can sit in a config, each as a holder. Chart.js reads some options from four of them
-   * and some from all eight (measured, CD-114d); the rules below name which.
+   * and some from all eight (measured); the rules below name which.
    * @param {Object} config - A Chart.js config of type pie or doughnut that has a first dataset
    * @returns {Object} A holder for each PLACE
    */
@@ -301,7 +301,7 @@
 
   /**
    * Read every option the pie and doughnut rules need, once. The rules, and the word for the chart, are then worked out
-   * from this snapshot and never read the config again (CD-113d D4: an accessor that answers differently each time it is
+   * from this snapshot and never read the config again (an accessor that answers differently each time it is
    * read gave a ring and a disc from one config). Accessors are not run: they are recorded, and the rules refuse them.
    * @param {Object} config - A Chart.js config of type pie or doughnut that has a first dataset
    * @returns {Object} A frozen snapshot: `chartType`, and for each option a list of { place, accessor, value }
@@ -331,7 +331,7 @@
   /**
    * Does Chart.js draw less (or more) than a whole circle? It takes the first of the dataset's own `circumference`, the
    * dataset's own `datasets.<type>` entry, `options.datasets.<type>` and `options`. A value that is not set, or is exactly 360,
-   * is a whole pie. `null` stops the search and draws no arc (measured, CD-113d D8); anything else is a gauge or worse; an
+   * is a whole pie. `null` stops the search and draws no arc (measured); anything else is a gauge or worse; an
    * accessor anywhere cannot be trusted.
    * @param {Object} drawn - from readDrawing
    * @returns {boolean} True when the picture is not a whole circle
@@ -344,7 +344,7 @@
   }
 
   /**
-   * What a cutout draws, from the measured Chart.js 4.5.1 behaviour (CD-112d, CD-114d, register 393):
+   * What a cutout draws, from the measured Chart.js 4.5.1 behaviour:
    * - `null`, zero or below, in a number, a number as text or a percentage: no hole, a whole pie.
    * - A percentage from CUTOUT_MIN_PERCENT to CUTOUT_MAX_PERCENT: a ring whose hole is that share of the radius, a doughnut.
    * - A percentage above 0 and below the minimum (a dot of a hole, drawn as a pie at 300 px) or above the maximum and
@@ -394,7 +394,7 @@
    * `options.datasets.<type>`, then `options.cutout`, then the type's default. Only `undefined` passes to the next place;
    * `null` stops there. `options.elements.arc.cutout` and the other type's `options.datasets` entry are not read by Chart.js
    * (measured), so they are not read here. A ring whose width, from the radius and the hole together, is under
-   * RING_MIN_PERCENT of the chart's radius is untrusted too: no segment colour is drawn in it (measured, CD-114d).
+   * RING_MIN_PERCENT of the chart's radius is untrusted too: no segment colour is drawn in it (measured).
    * @param {Object} drawn - from readDrawing
    * @returns {string} A CUTOUT kind
    */
@@ -449,7 +449,7 @@
 
   /**
    * For each option that can hide or cut a segment, the values that leave the picture the words describe (each measured
-   * in Chart.js 4.5.1, CD-113d and CD-114d). Anything else, an accessor or a function included, is refused.
+   * in Chart.js 4.5.1). Anything else, an accessor or a function included, is refused.
    * - rotation: only turns the start; a huge angle loses float precision.
    * - radius: a percentage; pixels depend on the canvas, over 100% cuts the circle, a few percent is a dot.
    * - weight: a number above zero; zero, null, negative draw nothing, and text gives an inner radius of NaN.
@@ -472,22 +472,22 @@
     offset: (value) => everyOne(value, (n) => withinNumber(n, 0, RING_LIMITS.OFFSET_MAX)),
     borderWidth: (value) => everyOne(value, (n) => withinNumber(n, 0, RING_LIMITS.BORDER_WIDTH_MAX)),
     circular: (value) => value === true,
-    // A clip edge past MAX_CLIP_PIXELS draws nothing (CD-120d F5: 1e40; owner ruling 1, register 409).
+    // A clip edge past MAX_CLIP_PIXELS draws nothing (1e40 did).
     clip: (value) =>
       value === false || value === null || (isFiniteNumber(value) && value >= 0 && value <= readCore().MAX_CLIP_PIXELS) || edgesWithin(value, CLIP_EDGES, 0, readCore().MAX_CLIP_PIXELS),
     // Read as every type reads it (readPadding: null is 0, unknown sides are ignored). The limit itself is tested for every
-    // type in chartjs.js, before this file runs; a negative padding is the doughnut draft's own refusal and stays.
+    // type in chartjs.js, before this file runs; a negative padding is a pie or doughnut's own refusal and stays.
     padding: (value) => {
       const widest = readCore().readPadding(value);
       return widest !== null && widest >= 0 && !(isFiniteNumber(value) && value < 0);
     },
   });
 
-  // ---- Which untrusted options only change what is SEEN (register 494, ruling 494-2) -------------------------------
+  // ---- Which untrusted options only change what is SEEN ------------------------------------------------------------
 
   /** The note for one option's out-of-range value that only changes what the picture shows, or null where the words cannot trust the value. */
   const PICTURE_EFFECT = Object.freeze({
-    // Nothing is drawn for a weight of zero, null or below, and text gives an inner radius of NaN (measured, CD-113d).
+    // Nothing is drawn for a weight of zero, null or below, and text gives an inner radius of NaN (measured).
     weight: (value) => (value === null || typeof value === "string" || (isFiniteNumber(value) && value <= 0) ? { kind: "series-not-seen", series: 0, all: true } : null),
     spacing: (value) => oversizedNote(value, RING_LIMITS.SPACING_MAX),
     offset: (value) => oversizedNote(value, RING_LIMITS.OFFSET_MAX),
@@ -497,12 +497,12 @@
     clip: (value) => clipNote(value),
   });
 
-  // CD-166 (ruling 498-1: say "hidden" only where it surely is). A value the words can trust, that the picture only draws differently and that no
+  // Say "hidden" only where it surely is. A value the words can trust, that the picture only draws differently and that no
   // setting surely hides, is described with NO note. It is not null: null means the words cannot trust the value, which refuses the chart.
   const DESCRIBED_WITHOUT_NOTE = Object.freeze({ quiet: true });
   const PLAIN_CUT_CLIP = -5;
 
-  /** For a number, or a list of numbers, none negative or not a number: DESCRIBED_WITHOUT_NOTE where some is over the limit (CD-165 T11: a plain pie), else null. */
+  /** For a number, or a list of numbers, none negative or not a number: DESCRIBED_WITHOUT_NOTE where some is over the limit (looked at: a plain pie), else null. */
   function oversizedNote(value, limit) {
     const list = Array.isArray(value) ? value : [value];
     if (list.length === 0 || !list.every((n) => isFiniteNumber(n) && n >= 0)) return null;
@@ -511,19 +511,19 @@
 
   /**
    * A clip past what a canvas can draw (nothing: `series-not-seen`, which surely hides the pie), or a negative edge (DESCRIBED_WITHOUT_NOTE: how much it
-   * cuts depends on the canvas, and CD-165 T11 looked at -1, a plain pie; the drawn call counts what is cut). Else null.
+   * cuts depends on the canvas, and -1 was looked at, a plain pie; the drawn call counts what is cut). Else null.
    */
   function clipNote(value) {
     const edges = isFiniteNumber(value) ? [value] : isObjectLike(value) && !Array.isArray(value) && typeof value !== "function" ? Object.values(value) : null;
     if (edges === null || edges.length === 0 || !edges.every(isFiniteNumber)) return null;
     if (edges.some((edge) => edge > readCore().MAX_CLIP_PIXELS)) return { kind: "series-not-seen", series: 0, all: true };
-    // CD-166-2 (ruling 499-3): a cut edge is plain to the eye from -5 (looked at -1 to -20 on a pie and a doughnut).
+    // A cut edge is plain to the eye from -5 (looked at -1 to -20 on a pie and a doughnut).
     if (edges.some((edge) => edge <= PLAIN_CUT_CLIP)) return { kind: "marks-outside", series: 0 };
     return edges.some((edge) => edge < 0) ? DESCRIBED_WITHOUT_NOTE : null;
   }
 
   /**
-   * What the untrusted options do (register 494, ruling 494-2). An option whose value the words cannot trust (an accessor, a rotation or radius
+   * What the untrusted options do. An option whose value the words cannot trust (an accessor, a rotation or radius
    * the words cannot place, a padding, a value with no known effect) still refuses. An option whose out-of-range value only changes what the
    * picture SHOWS (`weight`, `spacing`, `offset`, `borderWidth`, `circular`, `clip`) is described with a note, when the value that wins in
    * Chart.js's order is one of those. A value that is out of range in a place that does not win changes nothing and is described with no note.
@@ -555,11 +555,11 @@
     return { refused: false, notes };
   }
 
-  /** What the config says of a ring's fills (register 492): all at or above the opacity floor, all under it, or neither (some seen, or one that cannot be read). */
+  /** What the config says of a ring's fills: all at or above the opacity floor, all under it, or neither (some seen, or one that cannot be read). */
   const RING_FILLS = Object.freeze({ SEEN: "seen", OUTLINES: "outlines", MIXED: "mixed" });
 
   /**
-   * What are the fills of a ring (owner ruling 5: a doughnut's opacity limit is 0.2, whatever its border)? The fill is read by the shared
+   * What are the fills of a ring (a doughnut's opacity limit is 0.2, whatever its border)? The fill is read by the shared
    * reader, from the place Chart.js takes it, the colours plugin's palette included; with none set, Chart.js's own 10 per cent black applies
    * and is under the floor. A list is read in full, entries past the data included. OUTLINES only when every entry is a colour the reader
    * reads and every one is under the floor, so the warning "outlines only" is never said of a ring any of whose fills might show. A function,
@@ -611,19 +611,19 @@
     // A half-circle or other arc is a gauge, not a whole pie.
     if (drawsPartialCircle(read)) return REASONS.PARTIAL_CIRCLE;
     // An option the words cannot trust (an accessor, a rotation, a radius, a padding, a value with no known effect) is refused. An option that only
-    // hides, cuts or covers segments in the picture is described, with a note for the warning (register 494, ruling 494-2).
+    // hides, cuts or covers segments in the picture is described, with a note for the warning.
     const effects = readOptionEffects(read, config);
     if (effects.refused) return REASONS.UNSUPPORTED_PIE_OPTION;
-    // A ring whose every fill is under the opacity floor draws its segments as outlines (ruling 5). It is still described from its data, with
-    // a note for the warning (register 492, ruling 450); a ring with some fills seen and some not, or one whose colours cannot be read, is
+    // A ring whose every fill is under the opacity floor draws its segments as outlines. It is still described from its data, with
+    // a note for the warning; a ring with some fills seen and some not, or one whose colours cannot be read, is
     // left to the segment reading below, which notes each segment it knows is not seen.
     const ringIsOutlines = cutoutKind(read) === CUTOUT.RING && ringFillState(config) === RING_FILLS.OUTLINES;
     if (ringIsOutlines) notes.push({ kind: "ring-fills-not-seen" });
-    // Chart.js draws nothing for a pie whose values are all zero (measured in 4.5.1), and the words would give each a share (owner ruling 6).
+    // Chart.js draws nothing for a pie whose values are all zero (measured in 4.5.1), and the words would give each a share.
     // A pie with no values at all is the empty pie it always was, and is not refused here.
     const values = model.series[0].values;
     if (values.length > 0 && values.every((value) => value === 0)) return REASONS.INVALID_CONFIG;
-    // A segment drawn with nothing a reader could see is described as if it were in the picture, with a note for each (register 492). One
+    // A segment drawn with nothing a reader could see is described as if it were in the picture, with a note for each. One
     // flat disc, and a segment whose colour cannot be read, are described with no note: nothing is known about those.
     const unseen = segmentsNotSeen(config, model.series[0].values.length);
     if (!ringIsOutlines) unseen.forEach((item) => notes.push({ kind: "segment-not-seen", item }));
@@ -633,8 +633,8 @@
     const noArc = values.map((value, item) => (value > 0 ? -1 : item)).filter((item) => item >= 0);
     if (!ringIsOutlines) notes.push(...segmentsInOneColour(config, values.length, new Set([...unseen, ...noArc])));
     // A ring with an inner border (`borderAlign: "inner"`): Chart.js draws it at twice its width inside each segment, which can close the coloured
-    // band, and how wide the band is depends on the canvas (CD-120d F1: a 95% hole with an inner border of 4 drew no colour). CD-166 (ruling 498-1;
-    // CD-165 T6): the settings cannot say whether it did, and a wide ring with an inner border of 1, 2 or 4 shows four plain colours, so NO note
+    // band, and how wide the band is depends on the canvas (a 95% hole with an inner border of 4 drew no colour).
+    // The settings cannot say whether it did, and a wide ring with an inner border of 1, 2 or 4 shows four plain colours, so NO note
     // comes from them. The drawn call counts the ring's own pixels (`ring-thin`) and finds the ring that is closed.
     return null;
   }
@@ -675,12 +675,12 @@
   }
 
   /**
-   * Which segments does Chart.js 4.5.1 not draw where a reader can see them (owner rulings 1 and 7; register 492)? Each fill is read through
+   * Which segments does Chart.js 4.5.1 not draw where a reader can see them? Each fill is read through
    * readPlainOption, so it comes from the place Chart.js takes it, and a fill comes from the colours plugin's palette where the plugin writes
-   * one. A segment is named when its fill is below the opacity floor, whatever its border (ruling 1, register 398; owner ruling 1, register
-   * 405: an outline alone cannot be matched to its name by colour). A fill from a function, and a colour the reader does not read, name
+   * one. A segment is named when its fill is below the opacity floor, whatever its border (an outline alone
+   * cannot be matched to its name by colour). A fill from a function, and a colour the reader does not read, name
    * nothing: nothing is known about that segment. Two or more segments of one flat colour are not named here (the data is described whatever
-   * the colours are, register 492).
+   * the colours are).
    * @param {Object} config - A Chart.js config
    * @param {number} count - How many segments the pie has
    * @returns {number[]} The indexes of the segments whose fill a reader cannot see, in order

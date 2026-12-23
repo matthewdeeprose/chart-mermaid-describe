@@ -10,7 +10,7 @@
  * The words therefore give the scale's ends only where the author set them,
  * and never a ring count. describe(config) still needs the config alone.
  *
- * Every rule below was measured in Chart.js 4.5.1 (CD-112r, CD-113r, CD-114r).
+ * Every rule below was measured in Chart.js 4.5.1.
  * The ones that matter most: an author `min` or `max` is drawn as the scale's
  * end exactly; a value below an author `min` is drawn on the far side of the
  * centre, and one above an author `max` outside the grid, so either is refused;
@@ -100,14 +100,14 @@
 
   const FULL_TURN_DEGREES = 360;
 
-  // The largest span, and the largest size of a value or set end, that Chart.js was measured to draw soundly (CD-114r): 0 to 1e308 drew
+  // The largest span, and the largest size of a value or set end, that Chart.js was measured to draw soundly: 0 to 1e308 drew
   // every value in place, a span of 1.7e308 left Chart.js running for more than 20 seconds with nothing drawn, and ends of -1e308 and 1e308
-  // drew 1, 2 and 3 on the centre (CD-113r R10). A config past either is refused.
+  // drew 1, 2 and 3 on the centre. A config past either is refused.
   const MAX_DRAWN_SPAN = 1e308;
 
   // The floors for text size, point radius, line width and opacity, and the limits, are not here: they are chartjs-read.js's FLOORS and
   // LIMITS, applied through its readTextVisibility and readLegend and through chartjs-cartesian.js's seriesIsDrawn, so a radar is held to
-  // the figures every type is (CD-118). The radar draft's own 6 px text and 1 px point floors were the same figures.
+  // the figures every type is.
 
   // A scale hook is any option named before... or after... that holds a function: Chart.js calls it while it works the scale out, and it can
   // move the scale's ends (measured: an afterDataLimits that sets max 200 drew 0 to 200 where the config set 100).
@@ -261,12 +261,12 @@
     if (legend.drawsName) return LEGEND.DRAWN;
     // The radar's words for a legend that is off are "There is no legend.", which is false for a legend Chart.js draws with names nobody can
     // read (its swatches are still there). So only a legend that is truly off is OFF; every other legend that does not name the series is
-    // refused, as the radar draft refused it (CD-118: the shared reader alone cannot tell the two apart).
+    // refused (the shared reader alone cannot tell the two apart).
     return legendIsOff(config.options) ? LEGEND.OFF : LEGEND.UNREADABLE;
   }
 
   /**
-   * Is the legend off, so Chart.js draws none of it? Measured in Chart.js 4.5.1 (CD-114r): `options.plugins: false`, `legend: false`,
+   * Is the legend off, so Chart.js draws none of it? Measured in Chart.js 4.5.1: `options.plugins: false`, `legend: false`,
    * `legend: null`, and a `display` that is set and falsy (0, null, "").
    * @param {*} options - `config.options`
    * @returns {boolean} True when no legend is drawn at all
@@ -316,7 +316,7 @@
         rAxisID: ds.rAxisID,
         indexAxis: ds.indexAxis,
         parsed: parsesValues(config, index),
-        // What the config says of the series in the picture (register 494): drawn, not drawn (described, with a note), or not answerable (described, no note). Null: no series in the model, which is refused.
+        // What the config says of the series in the picture: drawn, not drawn (described, with a note), or not answerable (described, no note). Null: no series in the model, which is refused.
         drawnState: model.series[index] === undefined ? null : cartesianCore().seriesDrawnState(config, index, model.series[index]),
       })),
       scale: {
@@ -387,7 +387,7 @@
    * "auto" (null included) draws no names; `pointLabels` that is not an options object (false, 0, true) draws none, and null makes Chart.js
    * throw; a `pointLabels.display` set to anything but true draws none; a `callback`, even null, rewrites them; `centerPointLabels` moves
    * each name half a step clockwise of its axis; text under the shared text floor, or a colour under the opacity floor or one the shared reader cannot read, leaves no readable ink.
-   * Register 495: this answers one of four things, not true or false. DRAWN: the names are drawn as the words give them. NOT_DRAWN: the picture
+   * This answers one of four things, not true or false. DRAWN: the names are drawn as the words give them. NOT_DRAWN: the picture
    * draws no name a reader can see (the scale or its `pointLabels` turned off, or the text under the shared floor), which the front door tells as
    * a warning. UNREAD: what the picture shows is not known (a size or a colour the shared reader cannot read, or text over the limit); the chart is
    * described with no warning. WORDS_WRONG: the names drawn would not be the names the words give (a `callback` rewrites them, `centerPointLabels`
@@ -464,7 +464,7 @@
 
     // Values Chart.js does not parse are not drawn, and a series with no line and no points is not seen (measured).
     if (reading.datasets.some((ds) => !ds.parsed)) return true;
-    // A series the picture does not show is described with a note, and one the config cannot answer for with none (register 494): neither is a refusal. A dataset with no series in the model is.
+    // A series the picture does not show is described with a note, and one the config cannot answer for with none: neither is a refusal. A dataset with no series in the model is.
     if (reading.datasets.some((ds) => ds.drawnState === null)) return true;
 
     if (reading.legend === LEGEND.UNREADABLE) return true;
@@ -508,14 +508,14 @@
       return REASONS.NON_FINITE_TOTAL;
     }
     if (setsSomethingTheWordsCannotMatch(model, reading)) return REASONS.INVALID_CONFIG;
-    // What a config shows of the drawn call's radar findings (owner ruling 1, register 409): a series label that is a list (CD-120r DR10),
-    // names hidden by their own backdrop or an angle line (DR8), and a series under another's fill (CD-122d R1; ruling 2, register 411).
+    // What a config shows of the drawn call's radar findings: a series label that is a list,
+    // names hidden by their own backdrop or an angle line, and a series under another's fill.
     if (config.data.datasets.some((dataset) => Array.isArray(dataset.label))) return REASONS.INVALID_CONFIG;
-    // Names not drawn, or hidden by what the scale draws round them, are still described, with one note for the warning (register 495, ruling
-    // 495-1); names the config cannot answer for are described with no note.
+    // Names not drawn, or hidden by what the scale draws round them, are still described, with one note for the warning;
+    // names the config cannot answer for are described with no note.
     if (namesState(reading.scale) === NAMES.NOT_DRAWN || namesHiddenState(config) === NAMES.NOT_DRAWN) notes.push({ kind: "axis-names-not-seen" });
     // A series the picture does not show, or draws wholly under another's fill, is still described from its data, with a note for the warning
-    // (register 494, ruling 494-2). One the config cannot answer for is described with no note.
+    // One the config cannot answer for is described with no note.
     const { SERIES_STATE } = cartesianCore();
     const underFill = seriesUnderFills(config, model, reading.scale);
     reading.datasets.forEach((ds, index) => {
@@ -551,10 +551,10 @@
   }
 
   /**
-   * Are the axis names hidden by what the scale draws round them (CD-120r DR8; owner ruling 1, register 409)? A name drawn in its backdrop's
-   * colour, as a canvas draws the two. Register 495: NOT_DRAWN when a name is covered; UNREAD when a padding or width cannot be read, so nothing
-   * is known about it (it used to count as hiding them); otherwise DRAWN. CD-166 (ruling 498-1; CD-165 T7): a backdrop padded past the shared
-   * padding limit and an angle line wider than the grid-line limit are NOT counted any more: all five names showed on yellow boxes padded 26, 40
+   * Are the axis names hidden by what the scale draws round them? A name drawn in its backdrop's
+   * colour, as a canvas draws the two. NOT_DRAWN when a name is covered; UNREAD when a padding or width cannot be read, so nothing
+   * is known about it; otherwise DRAWN. A backdrop padded past the shared
+   * padding limit and an angle line wider than the grid-line limit are NOT counted: all five names showed on yellow boxes padded 26, 40
    * and 100 and beside spokes 21, 30 and 60 wide, so the settings cannot say a name is hidden (the drawn call counts each name's own pixels).
    * @param {Object} config - A Chart.js radar config
    * @returns {string} NAMES.NOT_DRAWN, NAMES.UNREAD or NAMES.DRAWN
@@ -582,18 +582,18 @@
   const DEFAULT_NAME_COLOUR = "#666";
 
   /**
-   * Is a series drawn wholly inside another's fill, at COVER_OPACITY or more, as far as a config shows it (CD-122d R1; owner ruling 2, register
-   * 411)? Chart.js's filler fills a radar series with no `fill` set to "start" (the radar's own default) in its background colour, so an opaque
-   * `backgroundColor` alone fills it. A radar's fill is painted in its `below` colour (or its background colour) wherever it lies: measured in
-   * CD-123, `above` is not used. The fill reaches from the series' outline to a level: the centre for "start", "origin" (0 when the scale
+   * Is a series drawn wholly inside another's fill, at COVER_OPACITY or more, as far as a config shows it?
+   * Chart.js's filler fills a radar series with no `fill` set to "start" (the radar's own default) in its background colour, so an opaque
+   * `backgroundColor` alone fills it. A radar's fill is painted in its `below` colour (or its background colour) wherever it lies: measured,
+   * `above` is not used. The fill reaches from the series' outline to a level: the centre for "start", "origin" (0 when the scale
    * holds it), "shape" and `true`; the outer edge for "end"; a `{ value }`; or another series' outline. A series is under it when every value
-   * lies between the two on its axis. Several fills over one series add up (owner ruling 6, register 413). As for a line chart, a series whose
+   * lies between the two on its axis. Several fills over one series add up. As for a line chart, a series whose
    * point radius or half line width reaches past the front's edge is not told, and neither is one where either series sets a tension, a
    * `stepped` or a `cubicInterpolationMode`, because a curved edge is not the straight one read here.
    * @param {Object} config - A Chart.js radar config
    * @param {Object} model - from toModel(config)
    * @param {Object} scale - the radial scale as the one reading of the settings holds it
-   * It no longer refuses (register 494): the front door describes the chart and tells the reader that the picture does not show each series found.
+   * It does not refuse: the front door describes the chart and tells the reader that the picture does not show each series found.
    * @returns {Set<number>} The indexes of the series found wholly under others' fills
    */
   function seriesUnderFills(config, model, scale) {
@@ -672,10 +672,10 @@
     });
     return found;
   }
-  // The fill a radar series has when none is set (Chart.js 4.5.1's RadarController elements.line.fill), and the cover opacity (owner ruling 2,
-  // register 407; covers add up, ruling 6, register 413). A fill fainter than the opacity floor cannot add to a cover worth counting.
+  // The fill a radar series has when none is set (Chart.js 4.5.1's RadarController elements.line.fill), and the cover opacity
+  // (covers add up). A fill fainter than the opacity floor cannot add to a cover worth counting.
   const RADAR_DEFAULT_FILL = "start";
-  // CD-166 (ruling 498-1; CD-165 T8(b)): a fill hides what is under it only when it is fully solid. A dark outline with its points showed plainly through
+  // A fill hides what is under it only when it is fully solid. A dark outline with its points showed plainly through
   // a fill of 0.8, fainter at 0.9, and was gone at 1. The drawn call counts the pixels between.
   const COVER_OPACITY = 1;
   const COVER_TOLERANCE = 1e-9;

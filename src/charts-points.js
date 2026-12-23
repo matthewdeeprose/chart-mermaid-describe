@@ -19,8 +19,8 @@
  *
  * An axis title is null when the picture draws none. `joined` is true when the
  * picture draws a line through the series' points in the order they are
- * listed. A series is spoken by its name whether or not a legend draws it
- * (owner ruling, register 393 item 7), and no sentence says a legend names it.
+ * listed. A series is spoken by its name whether or not a legend draws it,
+ * and no sentence says a legend names it.
  * Every x and y is a finite number; the adapter refuses anything else.
  *
  * It reads window.ChartDescribeModel and window.ChartDescribeChartsShared when
@@ -80,7 +80,7 @@
 
   // How many shared spots the Key Facts list names before it gives a count of the rest.
   const MAX_LISTED_SPOTS = 5;
-  // The drawn-chart call's one sentence when over half of a chart's points share spots (owner ruling 1, register 411).
+  // The drawn-chart call's one sentence when over half of a chart's points share spots.
   const MANY_SHARED_SPOTS = "Many points are drawn on top of each other.";
 
   // A title or name that is empty, or only white space or invisible characters, reads as none.
@@ -154,7 +154,7 @@
    */
   function prepare(chart) {
     const { text, author } = modelCore();
-    // The author's name for each series is spoken whether or not a legend draws it, as bar and line charts do (register 393 item 7).
+    // The author's name for each series is spoken whether or not a legend draws it, as bar and line charts do.
     const names = chart.series.map((one) => drawnText(one.name));
     const unnamed = "unlabelled series";
     const repeated = (name) => name !== null && names.filter((other) => other === name).length > 1;
@@ -363,8 +363,8 @@
    * The spots that hold more than one point, across every series. Two points share a spot when their x values are
    * the same number and their y values are the same number; the picture then draws one over the other. When the
    * chart carries `drawnSpots` (one key per point, by series: given only by the Chart.js drawn-chart call), two
-   * points share a spot when they have one key: the drawn chart put them within half a pixel of each other (owner
-   * ruling 1, register 407). Such a spot can hold points of different values: `exact` is false for it.
+   * points share a spot when they have one key: the drawn chart put them within half a pixel of each other.
+   * Such a spot can hold points of different values: `exact` is false for it.
    * @returns {Array<{x: number, y: number, count: number, exact: boolean}>} In the order each spot first appears
    */
   function sharedSpots(chart) {
@@ -390,12 +390,12 @@
     const { text, item } = modelCore();
     const spots = sharedSpots(chart);
     if (spots.length === 0) return [];
-    // The drawn-chart call only: when over half of the chart's points are in shared spots, one sentence in place of the list (owner ruling 1,
-    // register 411; CD-122a B1: 3,000 points of a curve listed as four spots of 651).
+    // The drawn-chart call only: when over half of the chart's points are in shared spots, one sentence in place of the list
+    // (otherwise 3,000 points of a curve were listed as four spots of 651).
     if (Array.isArray(chart.drawnSpots)) {
       const total = chart.series.reduce((sum, one) => sum + one.points.length, 0);
       const inSpots = spots.reduce((sum, s) => sum + s.count, 0);
-      // Only above MAX_LISTED_SPOTS spots (owner ruling 422.1): at five or fewer the list below names every spot.
+      // Only above MAX_LISTED_SPOTS spots: at five or fewer the list below names every spot.
       if (inSpots * 2 > total && spots.length > MAX_LISTED_SPOTS) return [item([text(MANY_SHARED_SPOTS)])];
     }
     // A drawn spot that holds different values is named by its first point: "three at or within half a pixel of x 1, y 1".

@@ -6,11 +6,11 @@
  * scatter config into the points shape (toPointsShape), and composePoints,
  * which builds the points describer's three tiers.
  *
- * Every rule here was measured on Chart.js 4.5.1 (CD-112p): what it draws for
+ * Every rule here was measured on Chart.js 4.5.1: what it draws for
  * points given as { x, y } objects and as [x, y] pairs, for numbers with no
  * x, for `showLine` at each level, for logarithmic and reversed axes, for
- * author bounds that leave a point out, and for a stacked axis. CD-114p
- * measured the rest (CD-113p's review): marks, lines and titles that draw
+ * author bounds that leave a point out, and for a stacked axis. Also
+ * measured: marks, lines and titles that draw
  * nothing, a fill, a truthy `hidden`, bounds that meet, typed-array pairs,
  * and each option at every level Chart.js reads it. The config is read once
  * per describe (readChart), and the rules and the words share that reading.
@@ -149,7 +149,7 @@
   const STROKED_STYLES = Object.freeze(["cross", "crossRot", "dash", "line", "star"]);
 
   // Chart.js's own values for a point and a line where a config sets none (Chart.defaults in 4.5.1). The colours are its 10 per cent black,
-  // under the shared opacity floor: a dataset reaches it only when the colours plugin is off or another dataset sets a colour (owner ruling C).
+  // under the shared opacity floor: a dataset reaches it only when the colours plugin is off or another dataset sets a colour.
   const DEFAULT_COLOUR = "rgba(0,0,0,0.1)";
   const POINT_DEFAULTS = Object.freeze({ radius: 3, borderWidth: 1, backgroundColor: DEFAULT_COLOUR, borderColor: DEFAULT_COLOUR });
   const LINE_DEFAULTS = Object.freeze({ borderWidth: 3, borderColor: DEFAULT_COLOUR });
@@ -168,7 +168,7 @@
     return read.found ? read.value : fallback;
   }
 
-  /** A colour's alpha through the shared reader. @throws {Object} CANNOT_READ when the reader cannot read it (owner ruling 1). */
+  /** A colour's alpha through the shared reader. @throws {Object} CANNOT_READ when the reader cannot read it. */
   function alphaOf(colour) {
     const alpha = readCore().readColourAlpha(colour);
     if (alpha === null) throw CANNOT_READ;
@@ -177,9 +177,9 @@
 
   /**
    * True when one point of a series is drawn as a mark a reader can see, read through the shared reader and held to the
-   * shared floors and limits (owner rulings 1 and 10): a radius of at least FLOORS.POINT_RADIUS (over LIMITS.POINT_RADIUS refuses), a style
+   * shared floors and limits: a radius of at least FLOORS.POINT_RADIUS (over LIMITS.POINT_RADIUS refuses), a style
    * Chart.js draws (`false` draws nothing), and a fill at or above FLOORS.OPACITY or a border at least FLOORS.LINE_WIDTH wide in such a colour;
-   * a stroked style shows by its border alone. Measured (CD-113p, CD-114p): a radius of 0, `pointStyle: false`, a clear fill and border, and a
+   * a stroked style shows by its border alone. Measured: a radius of 0, `pointStyle: false`, a clear fill and border, and a
    * stroked style with no border each drew no mark.
    * @throws {Object} CANNOT_READ for a value from a function, a colour the reader cannot read, or a radius over the limit
    */
@@ -195,7 +195,7 @@
     const borderShows = isPlainNumber(width) && !lineIsBelowFloor(width) && !markIsBelowFloor(alphaOf(option("borderColor")));
     const stroked = STROKED_STYLES.includes(style);
     if (stroked ? !borderShows : !borderShows && markIsBelowFloor(alphaOf(option("backgroundColor")))) return false;
-    // A point under 2 pixels needs a fill or border at least half opaque; a stroked style's fill draws nothing (owner ruling 3, register 407).
+    // A point under 2 pixels needs a fill or border at least half opaque; a stroked style's fill draws nothing.
     if (radius >= readCore().SMALL_POINT.RADIUS) return true;
     const borderAlpha = borderShows ? alphaOf(option("borderColor")) : null;
     return !readCore().smallPointIsFaint(radius, stroked ? null : alphaOf(option("backgroundColor")), borderAlpha);
@@ -259,8 +259,7 @@
 
   /**
    * What the line Chart.js draws through a joined series is, read through the shared reader: NOT_SEEN when its width is under FLOORS.LINE_WIDTH,
-   * its colour under FLOORS.OPACITY, or its dash draws nothing a reader can see; otherwise SHOWN. A filled area is asked by fillShows. Register
-   * 495: this used to answer only true or false, and the front door refused the chart for anything but a line that shows plainly.
+   * its colour under FLOORS.OPACITY, or its dash draws nothing a reader can see; otherwise SHOWN. A filled area is asked by fillShows.
    * @throws {Object} CANNOT_READ for a value from a function, a colour or a dash the reader cannot read, a width over the limit or one that is
    *   not a number, or a `segment` style (a function per piece of line, which the config cannot answer for): nothing is then known about the line
    */
@@ -272,8 +271,8 @@
     if (lineIsBelowFloor(width)) return LINE_STATE.NOT_SEEN;
     if (markIsBelowFloor(alphaOf(optionOf(config, datasetIndex, "borderColor", "line", datasetIndex, LINE_DEFAULTS.borderColor)))) return LINE_STATE.NOT_SEEN;
     if (!dashDraws(optionOf(config, datasetIndex, "borderDash", "line", datasetIndex, undefined))) return LINE_STATE.NOT_SEEN;
-    // A dash that draws under a pixel, or under 1 pixel in every 20 of the line, draws no line a reader can see (CD-120p P3; owner ruling 1,
-    // register 409, and ruling 5, register 413). A round or square cap draws each dash a line width longer.
+    // A dash that draws under a pixel, or under 1 pixel in every 20 of the line, draws no line a reader can see.
+    // A round or square cap draws each dash a line width longer.
     const { readDashPattern, dashIsSeen } = readCore();
     const cap = optionOf(config, datasetIndex, "borderCapStyle", "line", datasetIndex, "butt");
     const dash = optionOf(config, datasetIndex, "borderDash", "line", datasetIndex, undefined);
@@ -421,7 +420,7 @@
   /**
    * The axis title the picture draws where a reader can see it, or null, from the shared reading (readAxisTitle): Chart.js draws a scale
    * title only when the scale is drawn and the title's `display` is truthy (its default is false), and a title under the text or opacity
-   * floor counts as not shown (owner ruling 1). The words then say the axis has no title, which is what a reader sees.
+   * floor counts as not shown. The words then say the axis has no title, which is what a reader sees.
    * @param {Object|undefined} scale - The scale's reading
    * @returns {*} The title text as written, or null when none is drawn
    */
@@ -441,8 +440,7 @@
   /**
    * The rules that only a scatter chart meets. This runs after the checks every family shares (chartjs.js classify),
    * so a config that gets here has a one-line title, at least one series, no series with `hidden: true`, and data that
-   * is a list. The rules CD-112p wrote come first, in their order, so a config they refused keeps its reason; the
-   * rules CD-114p added come after them.
+   * is a list. The rules run in a fixed order, so a config an earlier rule refuses keeps that reason.
    * @param {Object} model - from toModel(config)
    * @param {Object} config - the same Chart.js config
    * @param {Object} REASONS - the front door's frozen reasons
@@ -463,7 +461,7 @@
     // A dataset of another type (a line, a bubble) is drawn its own way.
     if (datasets.some((ds) => ds.type !== undefined && ds.type !== TYPE_SCATTER)) return REASONS.UNSUPPORTED_SERIES_TYPE;
     // `parsing` changes which keys hold x and y, so the points read here would not be the ones drawn. Read through the shared readOption,
-    // at every place Chart.js takes it (measured: the per-type one swapped x and y; CD-115p R2 found the dataset's own datasets.scatter).
+    // at every place Chart.js takes it (measured: the per-type one swapped x and y; the dataset's own datasets.scatter counts too).
     if (datasets.some((ds) => ds.parsingSet)) return REASONS.INVALID_CONFIG;
 
     for (const { series } of datasets) {
@@ -516,25 +514,25 @@
     // A series name is drawn in the legend as text; one that is not text is not a name the words can quote.
     if (datasets.some((ds) => ds.label !== undefined && ds.label !== null && typeof ds.label !== "string")) return REASONS.INVALID_CONFIG;
 
-    // ---- Rules added by CD-114p, after every rule above.
+    // ---- More rules, after every rule above.
 
     // Chart.js hides a dataset whose `hidden` is truthy, not only `true` (measured: 1 and "yes" hide it; 0 and "" do not).
     if (datasets.some((ds) => ds.hidden)) return REASONS.HIDDEN_SERIES;
 
     for (const id of AXIS_IDS) {
       const scale = scales[id];
-      // Bounds that meet or cross leave no room: a min equal to the max drew no point (measured, CD-113p F4).
+      // Bounds that meet or cross leave no room: a min equal to the max drew no point (measured).
       const [min, max] = [boundOf(scale, "min"), boundOf(scale, "max")];
       if (isFiniteNumber(min) && isFiniteNumber(max) && min >= max) return REASONS.INVALID_CONFIG;
-      // A title over the text limit, or one whose size or colour the shared reader cannot read, is refused (owner rulings 1 and 10).
+      // A title over the text limit, or one whose size or colour the shared reader cannot read, is refused.
       if (scale && scale.title.refused) return REASONS.INVALID_CONFIG;
     }
 
     for (let index = 0; index < datasets.length; index += 1) {
       const ds = datasets[index];
       if (ds.showLineUnread) return REASONS.INVALID_CONFIG;
-      // Every point the words count is drawn as a mark a reader can see (CD-113p F1). A series with none, or with only some, is still described,
-      // with a note for the warning (register 494, ruling 494-2); a value the config cannot answer for (a function, a colour the reader cannot
+      // Every point the words count is drawn as a mark a reader can see. A series with none, or with only some, is still described,
+      // with a note for the warning; a value the config cannot answer for (a function, a colour the reader cannot
       // read) is described with no note.
       try {
         const count = ds.series.points.length;
@@ -544,8 +542,8 @@
       } catch (problem) {
         if (problem !== CANNOT_READ) throw problem;
       }
-      // A line the words say joins the points that does not show, or has an area filled for it (CD-113p F3, F8), is still described, with a note
-      // for the warning (register 495, ruling 495-1); a line the config cannot answer for is described with no note. An area that shows is told
+      // A line the words say joins the points that does not show, or has an area filled for it, is still described, with a note
+      // for the warning; a line the config cannot answer for is described with no note. An area that shows is told
       // whether or not the line does, and then in place of the missing line.
       if (ds.joined) {
         const area = fillShows(config, index, ds.series.points.length);
@@ -559,7 +557,7 @@
       }
     }
     // A series whose every point sits at the very value of a point drawn after it, wholly inside that point's fill and border at COVER_OPACITY
-    // or more (CD-122a B4; owner ruling 2, register 411, ruling 6, register 413) is told as not seen. Points apart from each other depend on the
+    // or more is told as not seen. Points apart from each other depend on the
     // canvas, and are left to the drawn call. A series the config cannot answer for is described with no note.
     const told = new Set(notes.filter((note) => note.kind !== "marks-not-seen").map((note) => note.series));
     for (const index of pointsUnderOthers(config, datasets)) if (!told.has(index)) notes.push(cartesianCore().coveredNote(index));
@@ -589,7 +587,7 @@
     return groupsInOneColour(members).map((group) => ({ kind: "same-colour", series: group[0], members: group }));
   }
 
-  // A mark at or above this opacity hides what lies under it (owner ruling 2, register 407); several add up (ruling 6, register 413).
+  // A mark at or above this opacity hides what lies under it; several add up.
   const COVER_OPACITY = 0.8;
   // A cover under this opacity is see-through enough for what lies under it to show, however many of them there are.
   const WEAK_COVER = 0.5;
@@ -619,7 +617,7 @@
     const circle = style === undefined || style === null || style === "circle";
     const r = circle ? radius : radius * OTHER_STYLE_SHARE;
     return (d) => {
-      // A border wider than twice the radius strokes from |r - half| outwards, not from the centre (measured in CD-123, Chromium 148).
+      // A border wider than twice the radius strokes from |r - half| outwards, not from the centre (measured in Chromium 148).
       const inBorder = circle && d >= Math.abs(r - half) && d <= r + half ? border : 0;
       const inFill = d <= r ? fill : 0;
       return 1 - (1 - inBorder) * (1 - inFill);
@@ -629,7 +627,7 @@
   /**
    * Does any series lie wholly under points drawn after it at the same values (see rules)? Each point of the series is sampled at its centre,
    * half way out and at its edge (its radius and half its border). A series the config cannot answer for (a value from a function, a colour that
-   * cannot be read) is left out: nothing is known about it (register 494).
+   * cannot be read) is left out: nothing is known about it.
    * @returns {number[]} The indexes of the series found wholly under others' points, in draw order
    */
   function pointsUnderOthers(config, datasets) {
@@ -643,7 +641,7 @@
       const tops = drawOrder.slice(0, position);
       if (tops.length === 0) return;
       try {
-        // CD-166 (ruling 498-1; CD-165 T8(c)): a series whose joined line is drawn (a width over 0 in a colour at or over the opacity floor) is shown,
+        // A series whose joined line is drawn (a width over 0 in a colour at or over the opacity floor) is shown,
         // whatever covers its points: the line runs from dot to dot. A line that cannot be read leaves the series out, as any unread option does.
         if (datasets[behind].series.points.length >= 2 && drawsLineAt(config, behind) && lineState(config, behind) !== LINE_STATE.NOT_SEEN) return;
         // So is one whose filled area shows.

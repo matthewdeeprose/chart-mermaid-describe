@@ -256,7 +256,7 @@
   // ---------------------------------------------------------------------
 
   // The option names Chart.js resolves for each element: Object.keys(Chart.defaults.elements[element]) in 4.5.1, read off the
-  // live library (CD-116m). An element resolves these names and no others, so a name not listed is never read for it.
+  // live library. An element resolves these names and no others, so a name not listed is never read for it.
   const ELEMENT_OPTION_NAMES = Object.freeze({
     point: Object.freeze(["borderWidth", "hitRadius", "hoverBorderWidth", "hoverRadius", "pointStyle", "radius", "rotation", "backgroundColor", "borderColor"]),
     line: Object.freeze([
@@ -320,7 +320,7 @@
    * not an object (absent, null, 0, a string) holds nothing; the same object reached twice counts once, at its first place.
    * Chart.js's own defaults come after all of these; they are not read here, so no place found means Chart.js's default applies.
    *
-   * What a value does, as Chart.js does it (measured in CD-116m):
+   * What a value does, as Chart.js does it (measured):
    *   undefined - holds nothing: the next place is tried.
    *   null      - is a value: it is used, and no later place is tried.
    *   function  - for an option Chart.js treats as scriptable, it is called with `settings.context` and its result is used, even
@@ -502,7 +502,7 @@
   }
 
   // ---------------------------------------------------------------------
-  // Floors and limits (owner rulings, register 398), with one function per test
+  // Floors and limits, with one function per test
   // ---------------------------------------------------------------------
 
   /**
@@ -512,22 +512,22 @@
   const FLOORS = Object.freeze({
     TEXT_SIZE: 6, // pixels
     POINT_RADIUS: 1, // pixels
-    LINE_WIDTH: 1, // pixels: the shortest dash that counts (a line's, a border's and a bar's WIDTH is absent only at 0: lineIsBelowFloor, CD-166)
+    LINE_WIDTH: 1, // pixels: the shortest dash that counts (a line's, a border's and a bar's WIDTH is absent only at 0: lineIsBelowFloor)
     OPACITY: 0.2, // a text colour's alpha, 0 to 1
     MARK_OPACITY: 0.05, // a mark's alpha (a bar, a line, a point, an area, a segment): a pale mark still shows
-    PIXEL_RATIO: 0.3, // CD-166 (ruling 498-1): the picture is blurred past reading its text under this, and a plain chart is a little soft at 0.49
+    PIXEL_RATIO: 0.3, // the picture is blurred past reading its text under this, and a plain chart is a little soft at 0.49
   });
 
   /**
    * The most an option may take before the chart is refused, because past it Chart.js can leave no room for the plot, the names or the legend.
-   * Each was checked on a 300 by 300 and a 600 by 400 canvas (CD-117s). `LEGEND_LABEL_PADDING` is 50, not the 100 first ruled: at 100 a
-   * 300 pixel pie loses its legend names. `PADDING` and `TITLE_TEXT_SIZE` were tightened (CD-117t, register 401 ruling B) so that a 300 by 150
+   * Each was checked on a 300 by 300 and a 600 by 400 canvas. `LEGEND_LABEL_PADDING` is 50, not 100: at 100 a
+   * 300 pixel pie loses its legend names. `PADDING` and `TITLE_TEXT_SIZE` are set tight enough that a 300 by 150
    * canvas, Chart.js's own shape for a 300 pixel width, keeps a plot at each: 25 pixels high at the padding limits, 34 at a title of 30.
    */
   const LIMITS = Object.freeze({
-    PADDING: 25, // pixels: layout, title and subtitle (CD-117t, owner ruling B: a 300 by 150 chart keeps a plot)
+    PADDING: 25, // pixels: layout, title and subtitle (a 300 by 150 chart keeps a plot)
     TEXT_SIZE: 100, // pixels: legend, axis title and tick text
-    TITLE_TEXT_SIZE: 30, // pixels: the chart title and subtitle only (CD-117t, owner ruling B)
+    TITLE_TEXT_SIZE: 30, // pixels: the chart title and subtitle only
     LEGEND_BOX_WIDTH: 100, // pixels
     LEGEND_LABEL_PADDING: 50, // pixels
     POINT_RADIUS: 20, // pixels
@@ -542,8 +542,8 @@
 
   const textIsBelowFloor = (size) => size < FLOORS.TEXT_SIZE;
   const pointIsBelowFloor = (radius) => radius < FLOORS.POINT_RADIUS;
-  // CD-166 (ruling 498-1: say "hidden" only where it surely is): a line, a border or a bar's thickness is absent only at a width of 0 or less. One
-  // under a pixel is drawn, thin (CD-165 T5 looked at 0.99 and 0.5). A dash's own length keeps the one-pixel floor: that is a length, not a width.
+  // Say "hidden" only where it surely is: a line, a border or a bar's thickness is absent only at a width of 0 or less. One
+  // under a pixel is drawn, thin (0.99 and 0.5 were looked at). A dash's own length keeps the one-pixel floor: that is a length, not a width.
   const lineIsBelowFloor = (width) => width <= 0;
   const dashLengthIsBelowFloor = (length) => length < FLOORS.LINE_WIDTH;
   const opacityIsBelowFloor = (alpha) => alpha < FLOORS.OPACITY;
@@ -556,7 +556,7 @@
   const legendLabelPaddingIsOverLimit = (padding) => padding > LIMITS.LEGEND_LABEL_PADDING;
   const pointIsOverLimit = (radius) => radius > LIMITS.POINT_RADIUS;
   const lineIsOverLimit = (width) => width > LIMITS.LINE_WIDTH;
-  // CD-166-2 (ruling 499-3): at this width or over, one line of two or more covers the other's points or the legend's text (looked at by picture).
+  // At this width or over, one line of two or more covers the other's points or the legend's text (looked at by picture).
   const lineCoversPlot = (width) => width >= LIMITS.LINE_WIDTH;
   const gridLineIsOverLimit = (width) => width > LIMITS.GRID_LINE_WIDTH;
   const animationIsOverLimit = (milliseconds) => milliseconds > LIMITS.ANIMATION_MS;
@@ -564,7 +564,7 @@
 
   /**
    * A point under SMALL_POINT.RADIUS pixels counts as seen only when its fill, or a border it draws, is at least SMALL_POINT.OPACITY opaque
-   * (owner ruling 3, register 407: the radius floor and the opacity floor met together left 4 faint pixels across three marks, CD-120p).
+   * (the radius floor and the opacity floor met together left 4 faint pixels across three marks).
    */
   const SMALL_POINT = Object.freeze({ RADIUS: 2, OPACITY: 0.5 });
 
@@ -638,7 +638,7 @@
    *
    * It does not read `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `color-mix()`, `calc()`, `none`, a relative colour, a comment,
    * `currentcolor`, a system colour, or a value that is not a string (a gradient, a pattern, a function). Chart.js 4.5.1 draws most of those
-   * (measured in CD-117s), which is why they are refused and not taken as opaque.
+   * (measured), which is why they are refused and not taken as opaque.
    * @param {*} colour - A colour as written in a config
    * @returns {number|null} The alpha, or null when the colour cannot be read
    */
@@ -666,11 +666,11 @@
   const sameColourText = (a, b) => typeof a === "string" && typeof b === "string" && a.replace(/\s+/g, "").toLowerCase() === b.replace(/\s+/g, "").toLowerCase();
 
   // ---------------------------------------------------------------------
-  // A colour as a canvas draws it: red, green, blue and alpha (CD-120d F6, CD-122d D3; owner ruling 1, register 409)
+  // A colour as a canvas draws it: red, green, blue and alpha
   // ---------------------------------------------------------------------
 
   // The CSS named colours with their values (CSS Color 4), so one colour in two spellings ("red", "#f00", "rgb(255,0,0)") reads as one colour
-  // without a canvas. Checked against a canvas's own reading of every name in CD-123.
+  // without a canvas. Checked against a canvas's own reading of every name.
   const NAMED_VALUES = Object.freeze(
     Object.fromEntries(
       (
@@ -848,7 +848,7 @@
 
   /**
    * The colour a canvas shows where `top` is drawn over `under` (source-over), as [r, g, b, a]; null when either cannot be read. Used to
-   * compare a border with the fill it is drawn over (CD-122d D3: a red border at half opacity over a red fill is red).
+   * compare a border with the fill it is drawn over (a red border at half opacity over a red fill is red).
    */
   function colourOver(top, under) {
     const [t, u] = [readColourRGBA(top), readColourRGBA(under)];
@@ -868,11 +868,11 @@
   }
 
   // ---------------------------------------------------------------------
-  // A dash pattern, as a canvas uses it (owner ruling 5, register 413)
+  // A dash pattern, as a canvas uses it
   // ---------------------------------------------------------------------
 
   /**
-   * How much of a dashed line or border must be drawn for a reader to see it (owner ruling 5, register 413): at least 1 pixel in every 20 of
+   * How much of a dashed line or border must be drawn for a reader to see it: at least 1 pixel in every 20 of
    * its length (`SEEN`); a dash drawn for 95% or more of its length counts as a solid line where it covers another mark (`SOLID`).
    */
   const DASH_SHARE = Object.freeze({ SEEN: 1 / 20, SOLID: 0.95 });
@@ -880,7 +880,7 @@
   /**
    * The dash pattern a canvas strokes with, or null for a solid line. A canvas ignores a list holding a value that is not a finite number of 0
    * or more (the line stays solid); it repeats an odd-length list to make it even; a pattern whose values add to 0 is solid. A round or
-   * square cap (`capWidth`, the line's width) adds half the width to each end of every dash, so a dash of 0 draws a dot (CD-122a: a dotted
+   * square cap (`capWidth`, the line's width) adds half the width to each end of every dash, so a dash of 0 draws a dot (a dotted
    * line `[0, 8]` with round caps drew 1,094 pixels).
    * @param {*} dash - A `borderDash` option
    * @param {number} [capWidth] - The line's width when its cap is round or square; 0 for a butt cap
@@ -905,15 +905,15 @@
 
   /**
    * Does a dash pattern draw a line a reader can see, read from the pattern alone: its longest dash at least the line floor long, and at least
-   * DASH_SHARE.SEEN of its length drawn (owner ruling 5, register 413). A solid line does.
+   * DASH_SHARE.SEEN of its length drawn. A solid line does.
    */
   const dashIsSeen = (pattern) => pattern === null || (pattern.some((v, i) => i % 2 === 0 && !dashLengthIsBelowFloor(v)) && dashShare(pattern) >= DASH_SHARE.SEEN);
 
-  /** Does a dash pattern count as a solid line where it covers another mark (owner ruling 5, register 413)? */
+  /** Does a dash pattern count as a solid line where it covers another mark? */
   const dashCountsAsSolid = (pattern) => dashShare(pattern) >= DASH_SHARE.SOLID;
 
   // ---------------------------------------------------------------------
-  // Names a reader cannot tell apart (CD-120p P7, CD-122a B10, CD-122d R10)
+  // Names a reader cannot tell apart
   // ---------------------------------------------------------------------
 
   // Characters a page draws as nothing or as a space: soft hyphen, joiners and marks of no width, direction marks, the byte order mark.
@@ -947,15 +947,15 @@
     return null;
   }
 
-  // The largest clip edge, in pixels, a canvas still draws with (CD-120d F5: 1e35 drew a doughnut whole and 1e40 drew nothing; CD-122d: 2e35
-  // and 1e36 drew whole). CD-123 measured between: a doughnut, a bar and a line drew whole at 1e37 and 1e38 and drew nothing at 3e38 and above
+  // The largest clip edge, in pixels, a canvas still draws with (1e35 drew a doughnut whole and 1e40 drew nothing; 2e35
+  // and 1e36 drew whole). Measured between: a doughnut, a bar and a line drew whole at 1e37 and 1e38 and drew nothing at 3e38 and above
   // (Chromium 148), so the line is the largest value measured to draw.
   const MAX_CLIP_PIXELS = 1e38;
 
   /**
    * The smallest side of a padding, read as readPadding reads it: one number, or the object's sides. 0 when not set; null when it cannot be read.
-   * A negative side pushes a title or the plot off the canvas (CD-122a B8; seat 59's decision, register 410). Register 495: a title or axis title
-   * with one is no longer refused; readTitleBlock and readAxisTitle give it `unseen`, and the front door tells it as a title-not-seen warning.
+   * A negative side pushes a title or the plot off the canvas. A title or axis title
+   * with one is not refused; readTitleBlock and readAxisTitle give it `unseen`, and the front door tells it as a title-not-seen warning.
    */
   function readLeastPadding(padding) {
     if (padding === undefined || padding === null) return 0;
@@ -976,7 +976,7 @@
 
   /**
    * The padding on one side, as Chart.js's toPadding reads it: the side's own value, else the `x` or `y` beside it; 0 when none is set; null when
-   * the value cannot be read (CD-166).
+   * the value cannot be read.
    * @param {*} padding - A `padding` option
    * @param {string} side - "top", "right", "bottom" or "left"
    * @returns {number|null}
@@ -992,7 +992,7 @@
   }
 
   /**
-   * Does a negative padding move a title's text off the canvas by at least the text's own size (CD-166, ruling 498-1)? Only the side that moves
+   * Does a negative padding move a title's text off the canvas by at least the text's own size? Only the side that moves
    * the text counts. Chart.js 4.5.1 draws the title's middle half a line plus the box's own `padding.top` in from the edge it is laid against,
    * and from the bottom edge by `padding.bottom` for a title or an axis at the bottom (the drawn call's drawnAxisTitle reads it the same way), so
    * a padding on the other side only resizes the box. A padding that cannot be read, or a size that cannot, says nothing.
@@ -1079,7 +1079,7 @@
    * not drawn, is drawn below a floor, or its `display` comes from a function (Chart.js resolves that; the config cannot say). `refused` is true
    * when the block may be drawn and its padding or text size is over a limit, or its size or colour cannot be read. A title's colour is its own
    * `color` or Chart.js's grey: `options.color` does not reach it (measured). `unseen` is present (true) only for a title drawn with a negative
-   * padding side, which lays it off the canvas: its text is kept, and the picture may not show it (register 495).
+   * padding side, which lays it off the canvas: its text is kept, and the picture may not show it.
    * @param {Object} options - `config.options`, or an empty object
    * @param {string} key - "title" or "subtitle"
    * @returns {{text: *, refused: boolean, unseen?: boolean}}
@@ -1089,7 +1089,7 @@
     const block = isOptionObject(options.plugins) ? options.plugins[key] : undefined;
     if (!isOptionObject(block) || !block.display) return absent;
     const padding = readPadding(block.padding);
-    // Register 495: a padding or a text size over its limit no longer refuses; it is listed in `oversized` and the front door tells it as a warning.
+    // A padding or a text size over its limit does not refuse; it is listed in `oversized` and the front door tells it as a warning.
     // A padding, a size or a colour that cannot be read still refuses.
     if (padding === null) return { text: undefined, refused: true };
     const oversized = [];
@@ -1098,22 +1098,22 @@
     if (size !== null && titleTextIsOverLimit(size)) oversized.push(key === "title" ? OVERSIZE.TITLE_TEXT : OVERSIZE.SUBTITLE_TEXT);
     const visibility = readTextVisibility(block.font, block.color, NO_SIZE_LIMIT);
     if (visibility === TEXT.REFUSED) return { text: undefined, refused: true };
-    // Text from a function is called by Chart.js; the config holds only its source code, which the words would quote (seat 58's decision,
-    // register 406, CD-120a A4). Refused.
+    // Text from a function is called by Chart.js; the config holds only its source code, which the words would quote.
+    // Refused.
     if (typeof block.text === "function") return { text: undefined, refused: true };
-    // A position Chart.js does not lay out ("nowhere", "", null, "TOP", "center", a function) draws no title (measured, CD-120d F7): not shown.
+    // A position Chart.js does not lay out ("nowhere", "", null, "TOP", "center", a function) draws no title (measured): not shown.
     const placed = block.position === undefined || TITLE_POSITIONS.includes(block.position);
     const shown = visibility === TEXT.SHOWN && typeof block.display !== "function" && placed;
-    // A negative side lays the title out off the canvas (CD-122a B8; seat 59's decision, register 410). Register 495 (ruling 495-1): it used to
-    // refuse the chart; the title now stays in the words and `unseen` says the picture may not show it. A title that is not drawn anyway is not unseen.
-    // CD-166 (ruling 498-1): only where the padding on the side that moves the text is negative by at least the text's own size. A title moved by
-    // one pixel is still plain to read (CD-165 T4 looked at -1, -3 and -10 on the other side), so it is not said to be hidden.
+    // A negative side lays the title out off the canvas. It does not
+    // refuse the chart; the title stays in the words and `unseen` says the picture may not show it. A title that is not drawn anyway is not unseen.
+    // It is unseen only where the padding on the side that moves the text is negative by at least the text's own size. A title moved by
+    // one pixel is still plain to read (-1, -3 and -10 were looked at on the other side), so it is not said to be hidden.
     const unseen = shown && paddingMovesTextOff(block.padding, block.position, size);
     const reading = unseen ? { text: block.text, refused: false, unseen } : { text: shown ? block.text : undefined, refused: false };
     return oversized.length > 0 ? { ...reading, oversized } : reading;
   }
 
-  // Where Chart.js 4.5.1 lays out a chart title or subtitle. Any other `position` draws none (CD-120d F7: "nowhere", "", null, 0, "center",
+  // Where Chart.js 4.5.1 lays out a chart title or subtitle. Any other `position` draws none ("nowhere", "", null, 0, "center",
   // "chartArea" and "TOP" each drew the chart with no title, pixel for pixel).
   const TITLE_POSITIONS = Object.freeze(["top", "bottom", "left", "right"]);
 
@@ -1121,7 +1121,7 @@
    * An axis title, as Chart.js 4.5.1 draws it. It is drawn only when the title's own `display` is truthy (its default is false) and the axis
    * itself is shown (`display` not set, or truthy). `text` is undefined when it is not drawn, is below a floor, or either `display` comes from
    * a function. `refused` is true when the title may be drawn and its text size is over the limit, or its size or colour cannot be read.
-   * `unseen` is present (true) only for a title drawn with a negative padding side that can be read (register 495), as for readTitleBlock.
+   * `unseen` is present (true) only for a title drawn with a negative padding side that can be read, as for readTitleBlock.
    * @param {Object|undefined} scale - One entry of `options.scales`
    * @returns {{text: *, refused: boolean, unseen?: boolean}}
    */
@@ -1131,21 +1131,21 @@
     const title = scale.title;
     const axisShown = scale.display === undefined || !!scale.display;
     if (!title.display || !axisShown) return absent;
-    // Register 495: a text size over its limit no longer refuses; it is listed in `oversized`. A size or a colour that cannot be read still refuses.
+    // A text size over its limit does not refuse; it is listed in `oversized`. A size or a colour that cannot be read still refuses.
     const oversized = [];
     const size = readFontSize(title.font);
     if (size !== null && textIsOverLimit(size)) oversized.push(OVERSIZE.AXIS_TITLE_TEXT);
     const visibility = readTextVisibility(title.font, title.color, NO_SIZE_LIMIT);
     if (visibility === TEXT.REFUSED) return { text: undefined, refused: true };
-    // Text from a function: the config holds only its source code (seat 58's decision, register 406, CD-120a A4). Refused.
+    // Text from a function: the config holds only its source code. Refused.
     if (typeof title.text === "function") return { text: undefined, refused: true };
     const fromFunction = typeof title.display === "function" || typeof scale.display === "function";
     const shown = visibility === TEXT.SHOWN && !fromFunction;
-    // A negative side lays the axis title out off the canvas (CD-122a B8; seat 59's decision, register 410). Register 495 (ruling 495-1): it used
-    // to refuse the chart; the title now stays in the words and `unseen` says the picture may not show it. A padding that cannot be read says nothing.
-    // CD-166 (ruling 498-1): as for readTitleBlock, only a padding on the side that moves the text, negative by at least its size.
+    // A negative side lays the axis title out off the canvas. It does not
+    // refuse the chart; the title stays in the words and `unseen` says the picture may not show it. A padding that cannot be read says nothing.
+    // As for readTitleBlock, only a padding on the side that moves the text, negative by at least its size.
     const position = TITLE_SIDES.includes(scale.position) ? scale.position : id === "x" ? "bottom" : id === "y" ? "left" : undefined;
-    // CD-166-2 (ruling 499-2): an axis title is under half seen from half its font size of negative padding (measured by picture: a chart
+    // An axis title is under half seen from half its font size of negative padding (measured by picture: a chart
     // title keeps the whole size).
     const unseen = shown && position !== undefined && paddingMovesTextOff(title.padding, position, size === null ? null : size * AXIS_TITLE_PADDING_SHARE);
     const reading = unseen ? { text: title.text, refused: false, unseen } : { text: shown ? title.text : undefined, refused: false };
@@ -1167,7 +1167,7 @@
     GRID_LINES: "grid-lines",
     AXIS_TITLE_TEXT: "axis-title-text",
   });
-  /** A size limit that nothing is over: the readers ask readTextVisibility whether a text can be seen, and tell a size over its limit apart (register 495). */
+  /** A size limit that nothing is over: the readers ask readTextVisibility whether a text can be seen, and tell a size over its limit apart. */
   const NO_SIZE_LIMIT = () => false;
 
   // Where Chart.js 4.5.1 draws a legend. Any other `position` (a word it does not know, "", null, 0) draws no legend text (measured).
@@ -1179,7 +1179,7 @@
    * The legend, as Chart.js 4.5.1 draws it. `drawsName` is true only for a legend measured to draw each entry's name where a reader can see
    * it, and false for every other form, because saying less is never false. `refused` is true when the legend may be drawn and an entry's
    * text size, box width or padding, or its colour, cannot be read. `oversized` is present only when the legend may be drawn and a text size, box
-   * width or padding is over its limit (register 495): the keys of OVERSIZE it names, which the front door tells as warnings.
+   * width or padding is over its limit: the keys of OVERSIZE it names, which the front door tells as warnings.
    *
    * Measured as drawing no legend, or no name: `legend` false or null and `plugins` false (the legend plugin does not run); `display` 0, null,
    * "", NaN or a function; a `position` Chart.js does not know; a `labels.filter` or `labels.generateLabels`; a `maxHeight` or `maxWidth` that
@@ -1205,7 +1205,7 @@
 
     const boxWidth = labels.boxWidth === undefined ? DEFAULT_LEGEND_BOX_WIDTH : labels.boxWidth;
     const padding = labels.padding === undefined ? DEFAULT_LEGEND_LABEL_PADDING : labels.padding;
-    // Register 495: a size over a limit no longer refuses; it is listed in `oversized` and the front door tells it as a warning. A size that cannot be
+    // A size over a limit does not refuse; it is listed in `oversized` and the front door tells it as a warning. A size that cannot be
     // read still refuses.
     const oversized = [];
     if (!isPlainNumber(boxWidth)) return REFUSED;

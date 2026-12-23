@@ -3,9 +3,9 @@
  * shows every series name, and whether a reader can tell the legend's keys apart.
  *
  * They read what Chart.js 4.5.1 laid out at its last update (chart.titleBlock, the scales' resolved title options, chart.legend), never the
- * pixels: the pixel check (chartjs-drawn-pixels.js) then counts how much of each title and legend entry these name can be seen. Moved out of
- * chartjs-drawn.js in CD-131 so that file stays under 2,000 lines; the checks are the ones it had, with two changes: a legend key's fill is
- * read only where its point style draws one, and every legend entry must differ from every other (CD-130d R26).
+ * pixels: the pixel check (chartjs-drawn-pixels.js) then counts how much of each title and legend entry these name can be seen. Kept apart
+ * from chartjs-drawn.js so that file stays under 2,000 lines. A legend key's fill is
+ * read only where its point style draws one, and every legend entry must differ from every other.
  *
  * The size the page shows a canvas at is the drawn-chart call's, set once per call: each function that tests a size takes it as `scale`,
  * shown pixels per layout pixel.
@@ -68,14 +68,14 @@
   const SAME_PIXEL = 0.5;
   // Chart.js's own line height for text (toFont: 1.2 times the size).
   const LINE_HEIGHT = 1.2;
-  // The least share of its natural width a line of text may be squeezed to and still be read (CD-120d F13: Chart.js narrows a title to fit;
-  // 120 characters on a 300 px canvas could still be read, 200 could not). Measured in CD-121; a judgement between the two.
+  // The least share of its natural width a line of text may be squeezed to and still be read (Chart.js narrows a title to fit;
+  // 120 characters on a 300 px canvas could still be read, 200 could not). A judgement between those two measurements.
   const MIN_TEXT_SQUEEZE = 0.3;
-  // Point styles Chart.js draws as lines only: with no border they draw nothing, whatever their fill (CD-120a A6, CD-120r DR7). A legend key
-  // drawn in one of them has no fill to tell it from another (CD-130d R26).
+  // Point styles Chart.js draws as lines only: with no border they draw nothing, whatever their fill. A legend key
+  // drawn in one of them has no fill to tell it from another.
   const STROKED_STYLES = Object.freeze(["cross", "crossRot", "dash", "line", "star"]);
   // The fill read for a legend key drawn as a picture (an image or canvas point style): every such key reads as this one value, so two of
-  // them are alike, and one differs from any coloured key (CD-132 G4: two keys drawn as one green tile read as red and blue).
+  // them are alike, and one differs from any coloured key (two keys drawn as one green tile read as red and blue).
   const PICTURE_KEY = Object.freeze({ picture: true });
   // The sides of the canvas a scale's title can sit on.
   const SIDES = Object.freeze(["top", "bottom", "left", "right"]);
@@ -101,11 +101,11 @@
   }
 
   // ---------------------------------------------------------------------
-  // Colours as a canvas draws them (owner ruling 4, register 417)
+  // Colours as a canvas draws them
   // ---------------------------------------------------------------------
 
   /**
-   * How far apart two colours read as a canvas draws them (owner ruling 4, register 417: two colours differ only when one channel differs by
+   * How far apart two colours read as a canvas draws them (two colours differ only when one channel differs by
    * SEEN_STEP of 255 or more, compared as drawn): the largest difference in any channel, laid over white and over black. `null` when either
    * cannot be read (a gradient, a pattern, a spelling the shared reader does not know).
    */
@@ -143,7 +143,7 @@
   /**
    * Can a reader see text drawn with this resolved font and colour: at or above the text floor (in shown pixels: `scale` is shown pixels per
    * layout pixel), in a colour at or above the opacity floor? A font that sets no size is drawn at Chart.js's own default size. Not the
-   * chart's `options.font`: it does not reach a title, a legend entry or an axis title (measured, CD-117s; and CD-118: a radar with
+   * chart's `options.font`: it does not reach a title, a legend entry or an axis title (measured: a radar with
    * `options.font.size` 1 drew its legend text as the plain chart does). A font or colour that is still a function could not be read, and
    * does not count as seen.
    */
@@ -180,7 +180,7 @@
 
   /**
    * How far Chart.js squeezes a line of text to fit `room` pixels: the room over the text's natural width, 1 when it fits. Chart.js passes a
-   * maxWidth to the canvas, which narrows the letters (CD-120d F13). Measured on the chart's own context, which is saved and restored.
+   * maxWidth to the canvas, which narrows the letters. Measured on the chart's own context, which is saved and restored.
    */
   function squeezeOf(chart, font, text, room) {
     const ctx = chart.ctx;
@@ -212,8 +212,8 @@
     const options = block.options;
     const box = [block.left, block.top, block.width, block.height];
     if (!readCore().TITLE_POSITIONS.includes(options.position) || !box.every(isFiniteNumber) || !(block.width > 0) || !(block.height > 0)) return none;
-    // CD-166 (ruling 498-1): the title's LAYOUT BOX is no longer required to sit on the canvas. A negative padding lays that box out above, below or left
-    // of it (CD-122a B8), but the text is drawn in from the box's edge by the padding (CD-165 T4: a box one pixel out still showed the whole title).
+    // The title's LAYOUT BOX need not sit on the canvas. A negative padding lays that box out above, below or left
+    // of it, but the text is drawn in from the box's edge by the padding (a box one pixel out still showed the whole title).
     // The pixel check counts how much of the text the picture shows (titlesToCheck, `titlesUnseen`: under half), so it decides, with no fixed limit.
     if (!textShows(chart, scale, options.font, options.color)) return { shown: false, text: options.text };
     const room = options.position === "left" || options.position === "right" ? block.height : block.width;
@@ -232,9 +232,9 @@
     const title = axis.options.title;
     if (!title || !title.display) return none;
     if (!textShows(chart, scale, title.font, title.color)) return { shown: false, text: title.text };
-    // CD-166 (ruling 498-1): the title's line is no longer required to sit wholly on the canvas by a fixed half-pixel test. Chart.js (Scale.drawTitle)
-    // puts its middle half a line plus its padding in from the scale's outer edge (CD-122a B8: the y title at -17.8 px, the x title below the canvas),
-    // but CD-165 T4 looked at a padding of -1 and -4 and the title was whole. The pixel check counts how much of it shows (`titlesUnseen`: under half).
+    // The title's line need not sit wholly on the canvas by a fixed half-pixel test. Chart.js (Scale.drawTitle)
+    // puts its middle half a line plus its padding in from the scale's outer edge (seen: the y title at -17.8 px, the x title below the canvas),
+    // but with a padding of -1 and -4 the title was whole. The pixel check counts how much of it shows (`titlesUnseen`: under half).
     const horizontal = !!(axis.isHorizontal && axis.isHorizontal());
     const room = horizontal ? axis.width : axis.height;
     if (squeezeOf(chart, title.font, title.text, room) < MIN_TEXT_SQUEEZE) return { shown: false, text: title.text };
@@ -259,7 +259,7 @@
     const items = legend.legendItems || [];
     const hits = legend.legendHitBoxes || [];
     if (items.length === 0 || hits.length !== items.length) return false;
-    // Every series the words name needs its own entry: a filter or generateLabels, a page-wide one included, can drop one (CD-122d R8).
+    // Every series the words name needs its own entry: a filter or generateLabels, a page-wide one included, can drop one.
     const entered = new Set(items.map((item) => item.datasetIndex));
     if (!visibleMetas(chart).every(({ index }) => entered.has(index))) return false;
     return items.every((item, index) => {
@@ -282,16 +282,16 @@
    * Read from `chart.legend.legendItems` (published: LegendElement.legendItems, dist/types/index.d.ts:2372; LegendItem's fillStyle, lineWidth,
    * strokeStyle and pointStyle, :2306, :2346, :2351) as Chart.js 4.5.1's legend draws it: the box filled in `fillStyle`, then, unless
    * `lineWidth` is 0, stroked in `strokeStyle` (an unset colour is Chart.defaults.color, an unset width 1). With `usePointStyle` the key is the
-   * entry's point style, and a stroked style (a cross, a star, a dash, a line) draws no fill at all, so its fill is not read (CD-130d R26: two
+   * entry's point style, and a stroked style (a cross, a star, a dash, a line) draws no fill at all, so its fill is not read (two
    * grey crosses with red and blue fills look alike). A border counts only where it is drawn, and only where it differs from its own fill by
    * SEEN_STEP (a border in its fill's colour adds nothing a reader can use); a stroked style's stroke is all of its key. A picture point style
    * is one picture key, a point style of false no key, and a plain box (`box`, its laid-out size) stroked at least as wide as its smaller
-   * side is its border alone (CD-132 G4), and so is a round key stroked as wide as its diameter.
+   * side is its border alone, and so is a round key stroked as wide as its diameter.
    */
   function legendKeyOf(chart, item, usePointStyle, box) {
     const Chart = chart.constructor;
     const unset = Chart && Chart.defaults ? Chart.defaults.color : undefined;
-    // CD-132 G4: a point style that is a picture is drawn with drawImage, neither filled nor stroked: one picture key, whatever its
+    // A point style that is a picture is drawn with drawImage, neither filled nor stroked: one picture key, whatever its
     // colours. A point style of false is drawn as an empty path (Chart.js 4.5.1 drawPoint, `case false`): no key at all.
     if (usePointStyle && item.pointStyle === false) return { fill: null, border: null };
     if (usePointStyle && isPicture(item.pointStyle)) return { fill: PICTURE_KEY, border: null };
@@ -301,7 +301,7 @@
     // Chart.js strokes whenever the width is not 0; a width the canvas cannot take leaves its earlier width in force, so it still strokes.
     const stroked = isFiniteNumber(width) ? width > 0 : true;
     const stroke = item.strokeStyle === undefined ? unset : item.strokeStyle;
-    // CD-132 G4: a plain box is filled, then stroked centred on its edge, so a stroke as wide as the box's smaller side covers the whole fill
+    // A plain box is filled, then stroked centred on its edge, so a stroke as wide as the box's smaller side covers the whole fill
     // and the border is the whole key.
     // A round key is drawn at radius `boxHeight * SQRT2 / 2` (Chart.js 4.5.1's legend: drawOptions.radius), so a stroke as wide as its
     // diameter covers the whole fill too. Any fill left, however thin, is part of the key.
@@ -329,12 +329,12 @@
   }
 
   /**
-   * Can a reader tell the legend's entries apart (CD-127d R22; seat decision, register 423)? A legend with two or more entries names the
+   * Can a reader tell the legend's entries apart? A legend with two or more entries names the
    * series, but gives nobody a key to match a name with a line unless each entry has its own colour beside it: a box of no width or height
    * (`boxWidth: 0`) draws none, and boxes drawn alike say nothing. A legend of one entry has nothing to tell apart. Two keys differ when their
    * fills differ by SEEN_STEP, or their borders do (a border drawn on one and not on the other is a difference); a width alone does not tell
-   * two keys apart (CD-129, ruling 427 item 3, kept by ruling 430.6). EVERY entry must differ from every other (CD-130d R26: three entries of
-   * which two are alike passed when only the first was asked).
+   * two keys apart. EVERY entry must differ from every other (three entries of
+   * which two are alike would pass if only the first were asked).
    */
   function legendEntriesTold(chart, scale = 1) {
     const pairs = legendKeysAlikePairs(chart, scale);
@@ -382,18 +382,18 @@
 
   /**
    * The titles the words name and the drawn chart shows (so the model has not already left them out), each with where Chart.js drew it, for
-   * the pixel check to count against its picture (owner ruling 425.3): the chart title (chart.titleBlock) and each axis title (its scale's
+   * the pixel check to count against its picture: the chart title (chart.titleBlock) and each axis title (its scale's
    * box). A subtitle is checked by no one: the words never mention one. `claims` and `overrides` are chartjs-drawn.js's.
    * @returns {Array<{key: string, text: (string|string[]), box: Object, positional: boolean}>}
    */
   const TITLE_CHECK_LEAST_RATIO = 0.5;
   function titlesToCheck(chart, scale, claims, overrides) {
-    // CD-166-2 (ruling 499-4): under half a canvas pixel per page pixel the picture is soft but readable and a count of its text's pixels says
+    // Under half a canvas pixel per page pixel the picture is soft but readable and a count of its text's pixels says
     // nothing, so no title is checked; under 0.3 the settings already say it is drawn too blurred to read.
     if (chart.currentDevicePixelRatio < TITLE_CHECK_LEAST_RATIO) return [];
     // Chart.js (Title.draw) puts a title's text `padding.top` plus half a line in from its box's top edge (a left title from the left edge, a
     // right one from the right edge), whatever the bottom padding is. With a negative bottom padding the box is shorter than that, so the text
-    // is drawn past it and a check of the box alone found none of it (CD-166-2, ruling 499-2: a title at top 10, bottom -10 was plain to see).
+    // is drawn past it and a check of the box alone found none of it (a title at top 10, bottom -10 was plain to see).
     // The box checked is widened to hold the line or lines where they are drawn.
     const found = [];
     const boxOf = (block) => ({ left: block.left, top: block.top, right: block.left + block.width, bottom: block.top + block.height });
