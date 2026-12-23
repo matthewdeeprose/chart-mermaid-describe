@@ -54,9 +54,23 @@
   const scatter = (ds = {}, options = {}) => ({ type: "scatter", data: { datasets: [{ label: "S", data: [{ x: 1, y: 1 }, { x: 2, y: 5 }, { x: 3, y: 2 }], ...ds }] }, options });
   const doughnut = (ds = {}, options = {}, type = "doughnut") => ({ type, data: { labels: ["Red", "Blue", "Yellow"], datasets: [{ data: [50, 30, 20], backgroundColor: ["#ff0000", "#0000ff", "#ffff00"], ...ds }] }, options });
 
+  // Charts with a missing value. The drawn call gives the same words as describe(config), and no warning comes from a gap.
+  const gapped = (type, series, options) => ({ type, data: { labels: ["Mon", "Tue", "Wed", "Thu", "Fri"], datasets: series.map(([label, data, extra], i) => ({ label, data, backgroundColor: i ? "rgb(198, 83, 0)" : "rgb(0, 92, 132)", borderColor: i ? "rgb(198, 83, 0)" : "rgb(0, 92, 132)", ...extra })) }, options });
+  const GAPS = {
+    "a bar with a gap": gapped("bar", [["Visits", [4, null, 6, 9, 5]]]),
+    "a line with a gap first and last": gapped("line", [["Visits", [null, 7, 6, 9, null]]]),
+    "a line with a gap, spanGaps true": gapped("line", [["Visits", [4, 7, null, 9, 5]]], { spanGaps: true }),
+    "a horizontal bar with a gap": gapped("bar", [["Visits", [null, 7, 6, 9, 5]]], { indexAxis: "y" }),
+    "a filled line with one value between two gaps": gapped("line", [["Visits", [4, 6, null, 8, null], { fill: true }]]),
+    "a bar series with no values beside one with values": gapped("bar", [["Girls", [4, 7, 6, 9, 5]], ["Boys", [null, null, null, null, null]]]),
+    "a line series with no values beside one with values": gapped("line", [["Girls", [4, 7, 6, 9, 5]], ["Boys", [null, null, null, null, null]]]),
+    "a bar and a line with gaps in different places": gapped("bar", [["Sales", [3, 6, null, 8, 5]], ["Target", [5, 6, 5, null, 6], { type: "line" }]]),
+  };
+
   // Sound charts: describeChart must give describe(config)'s words, to the character, in every way of drawing.
   const SOUND = {
-    "bar, plain": { type: "bar", data: { labels: DAYS.slice(), datasets: [{ label: "Sales", data: [3, 5, 4] }] } },
+    ...GAPS,
+    "bar, plain":{ type: "bar", data: { labels: DAYS.slice(), datasets: [{ label: "Sales", data: [3, 5, 4] }] } },
     "bar, titled, both axis titles, a set maximum": {
       type: "bar",
       data: { labels: DAYS.slice(), datasets: [{ label: "Sales", data: [3, 5, 4] }] },
@@ -305,6 +319,13 @@
         check(`${name}, ${way}: the same words as describe(config)`, same(expected, got), `${show(got)} | ${explainChart(chart).differences.join("; ")}`);
         chart.destroy();
       }
+    }
+    for (const [name, config] of Object.entries(GAPS)) {
+      const chart = draw(config);
+      const explained = explainChart(chart);
+      const warnings = (explained.verdict && explained.verdict.warnings) || [];
+      check(`no picture warning comes from a gap: ${name}`, explained.verdict.supported === true && warnings.length === 0, `${show(explained.verdict)} | ${JSON.stringify(warnings.map((w) => w.sentence))}`);
+      chart.destroy();
     }
     // Owner ruling 1, register 418: a chart still animating is refused, and the same chart is described once the animation has finished.
     {

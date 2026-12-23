@@ -122,7 +122,8 @@ test("a hole in the data array is refused as a missing value, as an explicit und
   delete holeAtEnd[2];
   assert.deepEqual(lib.chartjs.describe(simplePie({}, holeInMiddle)), NULL_VALUES);
   assert.deepEqual(lib.chartjs.describe(simplePie({}, holeAtEnd)), NULL_VALUES);
-  assert.deepEqual(lib.chartjs.describe(simpleBar(holeInMiddle)), NULL_VALUES);
+  // A bar or line describes a hole as a place with no value.
+  assert.match(lib.chartjs.describe(simpleBar(holeInMiddle)).detailed, /The "S" series has no value for "B"\./);
   assert.deepEqual(lib.chartjs.describe(simplePie({}, [1, undefined, 3])), NULL_VALUES);
   assert.equal(lib.chartjs.describe(simplePie({}, [1, 2, 3])).supported, true);
 });
@@ -161,8 +162,8 @@ test("a null row beside points or range rows is a gap, and the config is refused
   assert.equal(reason(simpleBar([{ x: "B", y: 2 }, undefined])), "point-data");
   const line = { type: "line", data: { datasets: [{ label: "S", data: [{ x: "P", y: 4 }, null] }] } };
   assert.equal(reason(line), "point-data");
-  // A gap among plain numbers keeps its own reason, and a config that really is malformed is still invalid.
-  assert.equal(reason(simpleBar([1, null, 3])), "null-values");
+  // A gap among plain numbers is described on a bar, and a config that really is malformed is still invalid.
+  assert.equal(lib.chartjs.describe(simpleBar([1, null, 3])).supported, true);
   assert.equal(reason({ type: "bar", data: { labels: ["A"], datasets: [null] } }), "invalid-config");
 });
 
@@ -454,8 +455,9 @@ test("a typed array is read up to its own length, as Chart.js reads it", () => {
   assert.deepEqual(lib.chartjs.describe(simpleBar(new FirstTwo([10, 20, 30]), ["A", "B"])), two);
   // A length of 0 is no data; a length past the end reads the missing elements as gaps, as an array with holes does.
   assert.equal(lib.chartjs.describe(simpleBar(withLength(Float64Array.of(10, 20, 30), 0), ["A"])).reason, "no-data");
-  assert.equal(lib.chartjs.describe(simpleBar(withLength(Float64Array.of(10, 20, 30), 5), ["A", "B", "C", "D", "E"])).reason, "null-values");
-  assert.equal(lib.chartjs.describe(simpleBar(withLength(Float32Array.of(10, 20, 30), 5), ["A", "B", "C", "D", "E"])).reason, "null-values");
+  for (const data of [Float64Array.of(10, 20, 30), Float32Array.of(10, 20, 30)]) {
+    assert.match(lib.chartjs.describe(simpleBar(withLength(data, 5), ["A", "B", "C", "D", "E"])).detailed, /The "S" series has no value for "D" and "E"\./);
+  }
 });
 
 test("a typed array on a detached buffer is an empty list, so it is no data and not a malformed config", () => {
@@ -556,7 +558,7 @@ test("a typed array whose length Chart.js cannot allocate is refused, and one it
   assert.deepEqual(lib.chartjs.toModel(simpleBar(withLength(true), ["A"])).series[0].values, [9]);
   // A whole length, even a long one, is read as before.
   assert.equal(lib.chartjs.describe(simpleBar(withLength(4), labels)).supported, true);
-  assert.equal(lib.chartjs.describe(simpleBar(withLength(5), ["A", "B", "C", "D", "E"])).reason, "null-values");
+  assert.match(lib.chartjs.describe(simpleBar(withLength(5), ["A", "B", "C", "D", "E"])).detailed, /The "S" series has no value for "E"\./);
   // A plain array behind a Proxy is held to the same length.
   const proxied = new Proxy([4, 5, 6, 7], { get: (target, key) => (key === "length" ? 2.5 : target[key]) });
   assert.deepEqual(lib.chartjs.describe(simpleBar(proxied, labels)), REFUSED, "a Proxy around an array");
@@ -634,7 +636,8 @@ test("a DataView holds no element Chart.js can read, so it is no data, not objec
   // A view given a length Chart.js can read is read up to it: three gaps.
   const counted = new DataView(new ArrayBuffer(32));
   Object.defineProperty(counted, "length", { value: 3 });
-  assert.deepEqual(lib.chartjs.describe(simpleBar(counted, ["A", "B", "C"])), { supported: false, reason: "null-values" });
+  // Every value missing is no data.
+  assert.deepEqual(lib.chartjs.describe(simpleBar(counted, ["A", "B", "C"])), { supported: false, reason: "no-data" });
 });
 
 // ---------------------------------------------------------------------------------------------------

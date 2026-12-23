@@ -849,10 +849,13 @@
     if (model.domainAxis.labels.some((l) => typeof l !== "string")) {
       return unsupported(REASONS.NON_STRING_LABEL);
     }
-    if (model.series.some((r) => r.values.some((v) => v === null))) {
+    // A gap (a null at a place that has a label) is described on a bar or line chart: the words say there is no value there. Every
+    // other chart, and a null past the last label, is refused.
+    const takesGaps = type === "bar" || type === "line";
+    if (model.series.some((r) => r.values.some((v, i) => v === null && !(takesGaps && i < model.domainAxis.labels.length)))) {
       return unsupported(REASONS.NULL_VALUES);
     }
-    if (model.series.some((r) => r.values.some((v) => !isFiniteNumber(v)))) {
+    if (model.series.some((r) => r.values.some((v) => v !== null && !isFiniteNumber(v)))) {
       return unsupported(REASONS.NON_NUMERIC_VALUES);
     }
 

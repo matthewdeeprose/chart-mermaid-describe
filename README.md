@@ -274,7 +274,7 @@ These are the reasons:
 - `object-data`: the data is an object of named values, not a list.
 - `missing-labels`: the category names are missing or empty.
 - `non-string-label`: a category name is not text.
-- `null-values`: a value is `null`.
+- `null-values`: a value is `null` on a radar, pie, doughnut or scatter chart, or past the last label of a bar or line chart. A missing value elsewhere on a bar or line chart is described (see [A chart with a missing value](#a-chart-with-a-missing-value)).
 - `non-numeric-values`: a value is not a finite number.
 - `multi-dataset-pie`: a pie or doughnut has more than one dataset, which Chart.js draws as rings.
 - `pie-length-mismatch`: a pie has a different number of names and values.
@@ -530,6 +530,14 @@ A line or bar chart read from a Chart.js config also says where its series have 
 > "Girls" and "Boys" have the same value at "Tue" and "Thu".
 
 It says `have the same values throughout.` where series match all along. It names up to four labels, and counts them from five: `at seven of the 10 days`. The values must be exactly equal, and three or more series are told only where they match all along. From your own data, pass `{ saysSameValues: true }` as the second argument of `buildXychartModel`. The full rule is in [docs/STANDARD.md](docs/STANDARD.md).
+
+### A chart with a missing value
+
+A line or bar chart can have gaps: a `null` or an `undefined` where a label has no value. The description uses the values there are, says which places have none, and shows "no value" in the table:
+
+> The "Visits" series has no value for "Wed".
+
+With five or more gaps in a series, it counts them: `has no value for five of the 10 categories`. Where series have gaps in different places, their averages are not compared. A chart with no values at all is refused with `no-data`. The full rule is in [docs/STANDARD.md](docs/STANDARD.md).
 
 ### A radar chart
 

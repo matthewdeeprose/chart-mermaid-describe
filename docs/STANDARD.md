@@ -121,6 +121,19 @@ A chart with one label says nothing. A series with no name, or a name that anoth
 
 **Missing values.** A position where a series has no value shows "no value" in the table (`buildTableModel`). The cell is never left empty.
 
+**Gaps.** On a line or bar chart, a `null`, an `undefined` or a hole at a place that has a label is a gap. `NaN` and text are not gaps, and the chart is refused. Radar, pie, doughnut and scatter charts with a `null` are still refused.
+
+- Every figure uses the values there are: highest, lowest, ties, average, ratios, trend and range. Each place named keeps its own label. The word "null" is never written.
+- Chart Construction says each gap once for each series (`gapSentence`). One to four places are named: `The "Boys" series has no value for "Tue" and "Thu".` Five or more, or a gap at an empty or repeated label, are counted: `The "Count" series has no value for five of the 10 categories.` A series with no values beside series that have some reads `The "Boys" series has no values.`
+- A series with no values gets no peak, lowest, trend or average sentence.
+- A chart where every value is a gap is refused with `no-data`.
+- Where series have different numbers of values, the takeaway says so and gives the counts, with "none" for an empty series. Where they have the same number at different places, it reads `The chart's series do not all have values for the same days.`, with the chart's own noun for the labels, in both descriptions.
+- In the same-value sentences, a gap is not a match, and "throughout" needs the gaps at the same places.
+- Gaps after the last value read as a shorter list does: "ends" and "from start to end" mean the last value there is. A series with a gap first is not said to start anywhere, and has no sentence about its overall change.
+- A gap ends a stretch of raised or lowered values. Where equal values have only gaps between them, no count of rises and falls is given.
+- `spanGaps` changes the picture only, and the words do not mention it.
+- Mermaid charts do not change.
+
 **Repeated labels.** When two categories share a label, the table numbers every one of them, including the first, for example "Autumn (position 1)". `isDuplicatedLabel` finds them. A screen reader then gives each row a different name.
 
 **Rounding in the short form.** A value with more than four decimal places is rounded to two, but only in the short description (`formatAuthorValueForTier`). The detailed description and the table keep the author's exact number.

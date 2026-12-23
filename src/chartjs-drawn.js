@@ -752,8 +752,20 @@
     return area.right - area.left < least || area.bottom - area.top < least ? [difference(`the plot is under ${MIN_DRAWN_PIXELS} px`, "chart-too-small", {})] : [];
   }
 
+  /**
+   * A bar or line place with no value: the words say there is none, and Chart.js parsed none, so there is no mark to be anywhere.
+   * Where only one of the two has no value, the checks go on and report it.
+   */
+  function isGapItem(claims, meta, index, item) {
+    const series = claims.family === "cartesian" ? claims.model.series[index] : undefined;
+    if (!series || series.values[item] !== null) return false;
+    const parsed = meta.controller.getParsed(item);
+    return !isFiniteNumber(parsed && parsed[meta.vScale ? meta.vScale.axis : "y"]);
+  }
+
   /** Every series the words describe is shown, and every element ends at a position Chart.js could draw. */
-  function checkElementsPlaced(chart, family) {
+  function checkElementsPlaced(chart, claims) {
+    const { family } = claims;
     const found = [];
     for (const [index, dataset] of chart.config.data.datasets.entries()) {
       if (!chart.isDatasetVisible(index)) {
@@ -763,6 +775,7 @@
       const meta = chart.getDatasetMeta(index);
       const kind = family === "proportion" ? ARC_PROPS : meta.type === "bar" ? BAR_PROPS : POINT_PROPS;
       meta.data.forEach((element, item) => {
+        if (isGapItem(claims, meta, index, item)) return;
         const end = endOf(element, kind);
         if (!kind.every((name) => isFiniteNumber(end[name]))) found.push(difference(`series ${index} item ${item} has no position`));
       });
@@ -795,6 +808,7 @@
       const series = model.series[index];
       if (!series) continue;
       for (let item = 0; item < meta.data.length; item += 1) {
+        if (isGapItem(claims, meta, index, item)) continue;
         const parsed = meta.controller.getParsed(item);
         let drawn;
         let stated;
@@ -969,7 +983,7 @@
     for (const { index, meta } of visibleMetas(chart)) {
       for (let item = 0; item < meta.data.length; item += 1) {
         const parsed = meta.controller.getParsed(item);
-        if (!parsed) continue;
+        if (!parsed || isGapItem(claims, meta, index, item)) continue;
         let off = 0;
         if (claims.family === "radial") {
           const scale = chart.scales.r;
@@ -1562,7 +1576,7 @@
       });
     };
     const claims = claimsOf(config);
-    const differences = [...checkRoom(chart, claims), ...checkElementsPlaced(chart, claims.family), ...checkValues(chart, claims)];
+    const differences = [...checkRoom(chart, claims), ...checkElementsPlaced(chart, claims),...checkValues(chart, claims)];
     differences.push(...checkChangedAfterDrawing(chart, claims), ...checkScaleWords(chart, claims), ...checkAnimations(chart), ...checkPositions(chart, claims));
     differences.push(...checkMarks(chart, claims), ...checkClip(chart, claims.family), ...checkActive(chart, claims));
     differences.push(...checkNames(chart, claims), ...wideLines(claims));
@@ -1770,6 +1784,9 @@
         if (seen.legendUnseen && claims.family === "cartesian") overrides.legendNames = true;
         if (seen.legendUnseen && claims.family === "radial") found.push(difference("the words say a legend names the series, and none is seen", "legend-not-seen", {}));
       }
+      // A bar or line series with no value at any place has no mark, so nothing about it can be hidden in the picture.
+      const hasNoValues = (index) => claims.family === "cartesian" && !!claims.model.series[index] && claims.model.series[index].values.every((value) => value === null);
+      found.splice(0, found.length, ...found.filter((item) => !(isWarning(item) && Number.isInteger(item.series) && hasNoValues(item.series))));
       // Where the picture only shows less than the words, the words are given with a sentence for each thing it hides.
       found.splice(0, found.length, ...oneColourOfWhatShows(chart, found, claims));
       // A bar chart shows 0 by drawing no bar, so a series of such bars is no warning.

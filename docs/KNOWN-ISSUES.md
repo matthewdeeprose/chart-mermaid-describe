@@ -244,6 +244,14 @@ In the examples, `describe(config)` reads the config, and `describeChart(chart)`
 
 **Why it stays.** The same threshold as above.
 
+#### A line with no dots does not draw a value that has a gap on both sides
+
+**What you see.** A line chart has `pointRadius: 0` and some missing values. A value with a gap on both sides has no line to either neighbour and no dot, so the picture does not show it. The same is true of a first or last value next to a gap. The words still give it. Neither call warns about a single value. `describeChart` warns only when the whole series is not shown.
+
+**Example.** `{ type: "line", data: { labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], datasets: [{ label: "Visits", data: [4, 7, null, 9, null, 5], borderColor: "#1f77b4", pointRadius: 0 }] } }`. The picture shows the line from 4 to 7, and shows neither 9 nor 5. The words give both, and neither call gives a warning. With the labels "Mon" to "Fri" and `data: [4, null, 9, null, 5]`, nothing is drawn at all. `describeChart` says "The picture does not show "Visits"." and `describe(config)` gives no warning. With a `pointRadius` of 3, the usual size, both pictures show every value.
+
+**Why it stays.** The warnings are about whole series. A warning for a single value needs a new sentence and a check on every value. We have not built that.
+
 ### Scatter charts
 
 #### A series with `type: "line"` on a scatter chart is refused
