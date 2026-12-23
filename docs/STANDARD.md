@@ -95,6 +95,14 @@ The xychart rules live in `charts-xychart.js`. The builder is `buildXychartModel
 
 **One series or several.** With several series, the takeaway compares the average of each series and names the one with the highest values. With one series, it uses that series' range, its trend or its highest and lowest points.
 
+**The same value.** A line or bar chart read from a Chart.js config says where its series have the same value, in Key Insights, straight after the takeaway, in the detailed description only (`sameValueItems`). "The same" means the two numbers are equal: there is no "close" and no tolerance.
+
+- Series that are the same all along, gaps included, with at least two values: `"Girls" and "Boys" have the same values throughout.` With three or more series there is one sentence for each such group, and part matches are not listed.
+- Two series that are the same at one to four labels: `"Girls" and "Boys" have the same value at "Tue" and "Thu".`
+- Two series that are the same at five or more labels, or at a label that is empty or repeated: `"Girls" and "Boys" have the same value at seven of the 10 days.`
+
+A chart with one label says nothing. A series with no name, or a name that another series shares, is named as the other sentences name it. A list of names or labels in these sentences has no comma before the "and". Mermaid's bar and line charts do not say this: only a caller that sets `saysSameValues` gets it.
+
 **Mismatched series.** When the series have different numbers of values, the takeaway says so instead of comparing averages. `buildTakeawayRuns` does this. A series that disagrees with the number of labels the author declared gets its own sentence in the Construction section (`mismatchedSeries` finds them).
 
 **The noun for the labels.** `axisNoun` chooses it. The author's x-axis title is never changed, and it is never used as a noun. With no title, the describer names the kind of label it detects ("six months"), or says "categories". With a title, the describer says "categories", unless the title contains a word that starts with the detected noun. "Month", "Monthly figures" and "Academic year" all do, so they read "six months" and "three years". "Team member" over April, May and June does not, so it reads "three categories".

@@ -525,6 +525,12 @@ ChartDescribeModel.flatten(model.short);
 
 The library saw that the labels are month names, so it says "three months". With labels it does not recognise, such as `north`, `south` and `east`, it says "three categories".
 
+A line or bar chart read from a Chart.js config also says where its series have the same value, in the detailed description only:
+
+> "Girls" and "Boys" have the same value at "Tue" and "Thu".
+
+It says `have the same values throughout.` where series match all along. It names up to four labels, and counts them from five: `at seven of the 10 days`. The values must be exactly equal, and three or more series are told only where they match all along. From your own data, pass `{ saysSameValues: true }` as the second argument of `buildXychartModel`. The full rule is in [docs/STANDARD.md](docs/STANDARD.md).
+
 ### A radar chart
 
 For a radar chart, call `buildRadarModel`. It takes the title, the axes, the curves and some options. The best way to see the shape is in `test/goldens/`. That folder holds six files: `pie.json`, `doughnut.json`, `points.json`, `radar.json`, `chartjs-radar.json` and `xychart.json`. Each file holds many entries. Each entry records an input and the exact words the library gave for it. The inputs are stored in the test's own format, so you cannot paste them straight into code.

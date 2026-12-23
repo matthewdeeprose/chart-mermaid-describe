@@ -1015,11 +1015,12 @@
    * buildXychartModel rendered under PROFILES.lines.
    * @param {Object} chart - the xychart shape
    * @param {Object} [options] - `{ drawsSeriesName: boolean }`, passed to the
-   *   shared builders. It is on when omitted
+   *   shared builders. It is on when omitted. A Chart.js chart always says where
+   *   its series have the same value (`saysSameValues`); Mermaid's do not ask.
    * @returns {{short: string, shortHTML: string, detailed: string}}
    */
   function composeXychart(chart, options) {
-    const model = chartsCore().buildXychartModel(chart, options);
+    const model = chartsCore().buildXychartModel(chart, { ...options, saysSameValues: true });
     const rendered = renderCore().renderHtml(model, renderCore().PROFILES.lines);
     // The plain short is the runs joined into text. It is never escaped,
     // because it is not HTML.

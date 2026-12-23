@@ -127,7 +127,8 @@
   // The picture may draw a series name, for example in a legend. The option is
   // ON unless a caller whose picture does not draw a series name says
   // otherwise.
-  const DEFAULT_DESCRIBE_OPTIONS = Object.freeze({ drawsSeriesName: true });
+  // `saysSameValues` is OFF unless a caller asks for the sentences that say where series have the same value.
+  const DEFAULT_DESCRIBE_OPTIONS = Object.freeze({ drawsSeriesName: true, saysSameValues: false });
   // The comma that closes the span clause (", from "A" to "B"") when the
   // sentence has no y-axis descriptor and so merges into one sentence.
   const MERGED_SPAN_CLOSE = ",";
@@ -3303,6 +3304,101 @@
     return null;
   }
 
+  // ---------------------------------------------------------------------
+  // Where series have the same value
+  // ---------------------------------------------------------------------
+
+  // Up to this many shared labels are named; from one more, they are counted.
+  const SAME_VALUE_LABELS_MAX = 4;
+
+  /** "A, B and C", with no comma before the "and", over entries that are lists of runs. */
+  function joinSameValueRuns(entries) {
+    const { text } = modelCore();
+    const runs = [];
+    entries.forEach((entry, index) => {
+      if (index > 0) runs.push(text(index === entries.length - 1 ? " and " : ", "));
+      runs.push(...entry);
+    });
+    return runs;
+  }
+
+  /**
+   * A series as the same-value sentence names it: its name in quotes. An unnamed series, and one whose name another series
+   * shares, is named as the neighbouring sentences name it (`seriesLabelRuns`).
+   * @param {Object} series - One adapter series
+   * @param {Array<Object>} allSeries - Every series on the chart
+   * @returns {Array<Object>} Runs
+   */
+  function sameValueNameRuns(series, allSeries) {
+    const { text, author } = modelCore();
+    const isOwnName = !!series.name && allSeries.filter((one) => seriesNameKey(one) === seriesNameKey(series)).length === 1;
+    return isOwnName ? [text('"'), author(series.name), text('"')] : seriesLabelRuns(series, allSeries);
+  }
+
+  /**
+   * True when two series hold the same numbers in the same places, gaps included, and at least two of those places are drawn
+   * and hold a number. Numbers are the same only when they are equal (`===`): there is no tolerance.
+   * @param {Object} first - One series, with every value it holds
+   * @param {Object} second - Another
+   * @param {number} total - How many labels the x-axis declares
+   * @returns {boolean}
+   */
+  function haveSameValuesThroughout(first, second, total) {
+    const length = Math.max(first.values.length, second.values.length);
+    let drawn = 0;
+    for (let i = 0; i < length; i += 1) {
+      const [a, b] = [first.values[i], second.values[i]];
+      if (Number.isFinite(a) !== Number.isFinite(b)) return false;
+      if (!Number.isFinite(a)) continue;
+      if (a !== b) return false;
+      if (i < total) drawn += 1;
+    }
+    return drawn >= 2;
+  }
+
+  /**
+   * The list items that say where series have the same value. Series that are the same all along get one sentence for each
+   * group of them. A chart of exactly two series that are not also says at which labels they are equal. Three or more series
+   * say nothing of part matches, because the pairs would run away.
+   * @param {Object} chart - The adapter's chart, whole, so that a value past the last label still counts against "throughout"
+   * @returns {Array<Object>} List items (model items), often none
+   */
+  function sameValueItems(chart) {
+    const { text, item } = modelCore();
+    const total = declaredCategories(chart).length;
+    const series = chart.series;
+    if (total < 2 || series.length < 2) return [];
+    const sentence = (members, tail) =>
+      item([...capitaliseRuns(joinSameValueRuns(members.map((one) => sameValueNameRuns(one, series)))), ...tail]);
+
+    const groups = [];
+    series.forEach((one) => {
+      const group = groups.find((members) => haveSameValuesThroughout(members[0], one, total));
+      if (group) group.push(one);
+      else groups.push([one]);
+    });
+    const alike = groups.filter((members) => members.length > 1);
+    if (alike.length > 0 || series.length !== 2) {
+      return alike.map((members) => sentence(members, [text(" have the same values throughout.")]));
+    }
+
+    const [first, second] = series;
+    const shared = [];
+    for (let i = 0; i < total; i += 1) {
+      if (Number.isFinite(first.values[i]) && first.values[i] === second.values[i]) shared.push(i);
+    }
+    if (shared.length === 0) return [];
+    // A blank label has no name, and a repeated one does not say which place is meant, so those places are counted.
+    const categories = declaredCategories(chart);
+    const canName =
+      shared.length <= SAME_VALUE_LABELS_MAX &&
+      shared.every((i) => typeof categories[i] === "string" && !BLANK_LABEL.test(categories[i]) && !isDuplicatedLabel(chart, i));
+    const where = canName
+      ? joinSameValueRuns(shared.map((i) => pointReferencePartRuns(chart, i).runs))
+      : [text(`${countWord(shared.length)} of the ${countWord(total)} ${countedNoun(axisNoun(chart), total)}`)];
+    return [sentence(series, [text(" have the same value at "), ...where, text(".")])];
+  }
+
   /**
    * The Key Insights list items, with the takeaway first and in bold.
    *
@@ -3317,10 +3413,12 @@
    * @param {Object} chart - The adapter's chart
    * @returns {Object} One list block (model list), never empty
    */
-  function buildInsightsModel(chart, wholeChart = chart) {
+  function buildInsightsModel(chart, wholeChart = chart, options) {
     const { list, item, strong } = modelCore();
     const takeawayRuns = buildTakeawayRuns(chart, TIERS.DETAILED);
-    const items = [item([strong(takeawayRuns)]), ...undrawnValueItems(wholeChart)];
+    // Only a caller that asks says where series have the same value (the Chart.js adapter does).
+    const sameValues = { ...DEFAULT_DESCRIBE_OPTIONS, ...(options || {}) }.saysSameValues ? sameValueItems(wholeChart) : [];
+    const items = [item([strong(takeawayRuns)]), ...sameValues, ...undrawnValueItems(wholeChart)];
     // Only a takeaway that is the range sentence speaks an average beside the range, and the "Average value:" bullet then repeats that figure.
     const printsRangeSentence = takeawayRuns.length > 0 && String(takeawayRuns[0].value).startsWith(RANGE_SENTENCE_OPENING);
     const isRangeAxis = !chart.xAxis || chart.xAxis.kind === AXIS_KINDS.RANGE;
@@ -3807,7 +3905,7 @@
       section(buildConstructionBlocks(chart, options), {
         heading: [text("Chart Construction")],
       }),
-      section([buildInsightsModel(figures, chart)], { heading: [text("Key Insights")] }),
+      section([buildInsightsModel(figures, chart, options)], { heading: [text("Key Insights")] }),
       section([buildTableModel(chart)], { heading: [text("Data Table")] }),
     ];
 
