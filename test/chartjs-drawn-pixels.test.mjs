@@ -180,6 +180,15 @@ test("a pixel that moves less than 51 of 255 is not a pixel that moved", () => {
   assert.deepEqual(pixels.checkSeen(fakeChart({ metas: bars({ alpha: 60 }) }).chart, claims).differences, []);
 });
 
+test("a gradient series too faint to register alone is counted by its faint pixels; one that registers and lies covered is still told", () => {
+  const paints = (index) => ({ ...claims, pale: { series: new Set(), items: new Set(), paints: new Set([index]) } });
+  // Alpha 40 moves no pixel at the ordinary step (the test above): as a paint it is counted by its faint pixels.
+  assert.deepEqual(pixels.checkSeen(fakeChart({ metas: bars({ alpha: 40 }) }).chart, paints(0)).differences, []);
+  const metas = bars();
+  metas[1].rects = [{ x: 10, y: 10, w: 10, h: 10 }]; // exactly under series 0
+  assert.match(pixels.checkSeen(fakeChart({ metas }).chart, paints(1)).differences.join(" "), /^series 1 cannot be seen: leaving it out moves 0 pixels/);
+});
+
 test("the canvas comes back exactly after a refusal and after a draw that throws, and meta.data comes back too", () => {
   const arcs = { index: 0, type: "pie", visible: true, rects: [], rgb: [0, 0, 0], data: [{ rect: { x: 10, y: 10, w: 10, h: 10 }, rgb: [200, 0, 0] }, { rect: { x: 30, y: 10, w: 10, h: 10 }, rgb: [0, 0, 200] }] };
   const original = arcs.data;

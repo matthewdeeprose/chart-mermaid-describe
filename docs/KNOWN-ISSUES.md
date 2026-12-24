@@ -268,6 +268,14 @@ In the examples, `describe(config)` reads the config, and `describeChart(chart)`
 
 **Why it stays.** The warnings are about whole series. A warning for a single value needs a new sentence and a check on every value. We have not built that.
 
+#### One bar, or a scatter chart's line, painted in a wholly clear gradient gets no warning
+
+**What you see.** One bar of a series, or the line that joins a scatter series' points, is painted with a gradient or a pattern that is clear everywhere. The picture does not show it. `describeChart` gives no warning. A whole series painted that way is still told as not shown.
+
+**Example.** `{ type: "bar", data: { labels: ["a", "b", "c", "d", "e"], datasets: [{ label: "A", data: [10, 30, 20, 40, 25], backgroundColor: ["#36a2eb", "#36a2eb", clear, "#36a2eb", "#36a2eb"] }] } }`, where `clear` is a canvas gradient whose two stops are both `rgba(0, 0, 0, 0)`. The third bar is missing from the picture, and there is no warning. With `"rgba(0, 0, 0, 0)"` in place of `clear`, `describeChart` says some bars of "A" are not shown.
+
+**Why it stays.** A gradient's colours cannot be read back, so the library judges it from the picture, and that check looks at a whole series. It never calls a plainly drawn series hidden because of its gradient.
+
 ### Scatter charts
 
 #### A series with `type: "line"` on a scatter chart is refused

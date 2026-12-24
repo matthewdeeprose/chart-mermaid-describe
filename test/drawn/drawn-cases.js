@@ -1163,6 +1163,32 @@
       zero.destroy();
       for (const input of [undefined, null, {}, document.createElement("canvas")]) check(`not a chart: ${Object.prototype.toString.call(input)}`, describeChart(input).reason === "not-a-chart", show(describeChart(input)));
     }
+    // a gradient or a pattern is never, on its own, a reason to say a series does not show. A covered one is still told.
+    {
+      const gradient = (stops) => (context) => {
+        const { ctx, chartArea } = context.chart;
+        if (!chartArea) return undefined;
+        const g = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
+        stops.forEach((colour, i) => g.addColorStop(i / (stops.length - 1), colour));
+        return g;
+      };
+      const rainbow = gradient(["#36a2eb", "#ffcd56", "#ff6384"]);
+      const one = (type, dataset) => ({ type, data: { labels: ["Mon", "Tue", "Wed"], datasets: [{ label: "Sales", data: [3, 5, 4], ...dataset }] } });
+      const silent = (name, config) => {
+        const chart = draw(config);
+        const got = describeChart(chart);
+        check(`described with no warning: ${name}`, got.supported === true && !(got.warnings || []).length, show(got));
+        chart.destroy();
+      };
+      silent("a line in a gradient with no dots", one("line", { borderColor: rainbow, pointRadius: 0 }));
+      silent("bars filled with a gradient", one("bar", { backgroundColor: rainbow }));
+      silent("a filled area in a gradient", one("line", { fill: true, backgroundColor: rainbow, borderColor: rainbow }));
+      silent("a line in a pale gradient with no dots", one("line", { borderColor: gradient(["rgba(54,162,235,0.2)", "rgba(255,99,132,0.2)"]), pointRadius: 0 }));
+      const covered = draw({ type: "line", data: { labels: ["Mon", "Tue", "Wed"], datasets: [{ label: "Front", data: [3, 5, 4], borderColor: "#111111", borderWidth: 4 }, { label: "Back", data: [3, 5, 4], borderColor: rainbow }] } });
+      const got = describeChart(covered);
+      check("a gradient line under a wider solid one is still told", (got.warnings || []).some((w) => w.kind === "series-not-seen"), show(got));
+      covered.destroy();
+    }
     return results;
   };
 })();
