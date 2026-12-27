@@ -64,8 +64,8 @@ test("(a) a series the config cannot answer for is described with no warning, an
   const unread = lines([lineSet("North", [5, 6, 7], RED, { fill: true, backgroundColor: () => "red" }), lineSet("South", [1, 2, 3], BLUE)]);
   assert.equal(describe(unread).supported, true);
   assert.equal(describe(unread).warnings, undefined, "a colour from a function names nothing");
-  // Stacked bars stay refused: the words do not model a stack.
-  assert.deepEqual(describe(bars([barSet("A", [1, 2, 3]), barSet("B", [3, 2, 1])], { scales: { x: { stacked: true }, y: { stacked: true } } })), { supported: false, reason: "stacked" });
+  // Bars stacked on the value axis alone stay refused: they stand side by side and float, which the words do not model.
+  assert.deepEqual(describe(bars([barSet("A", [1, 2, 3]), barSet("B", [3, 2, 1])], { scales: { y: { stacked: true } } })), { supported: false, reason: "stacked" });
   // A value past a set end stays refused: the bar is cut, so the value the words state is not the one drawn.
   assert.deepEqual(describe(bars([barSet("A", [3, 5, 4])], { scales: { y: { max: 4 } } })), INVALID);
 });

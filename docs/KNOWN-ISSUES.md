@@ -184,9 +184,9 @@ Only an array that has lost or replaced its `map` method triggers these. Ordinar
 
 #### `stacked` on `options.scale` stacks in Chart.js and is described as unstacked
 
-**What you see.** You can set `stacked` on `options.scale` (the singular spelling) of a bar or line chart with more than one dataset. Chart.js stacks the datasets. The library describes them as separate series. `stacked` on `options.scales.x` or `options.scales.y` (the plural spelling) is refused instead.
+**What you see.** You can set `stacked` on `options.scale` (the singular spelling) of a bar or line chart with more than one dataset. Chart.js stacks the datasets. The library describes them as separate series. `stacked` on `options.scales.x` or `options.scales.y` (the plural spelling) is read: bars stacked on both axes are described as stacked unless the value axis is logarithmic or starts above 0, or the category axis sets `min` or `max`, and most other stacked charts of two or more series are refused.
 
-**Example.** A bar chart has `labels: ["A", "B", "C", "D", "E"]`, a dataset "S" of `[10, 20, 30, 40, 50]`, a dataset "T" of `[5, 15, 25, 35, 45]` and `options: { scale: { stacked: true } }`. The library reads "A bar chart for five categories. The "S" series shows the highest overall values." Chart.js 4.5.1 stacks the two datasets. The value scale runs from 0 to 100, where the same chart without `stacked` runs from 0 to 50. With `options: { scales: { x: { stacked: true }, y: { stacked: true } } }` the library refuses the chart with the reason `stacked`.
+**Example.** A bar chart has `labels: ["A", "B", "C", "D", "E"]`, a dataset "S" of `[10, 20, 30, 40, 50]`, a dataset "T" of `[5, 15, 25, 35, 45]` and `options: { scale: { stacked: true } }`. The library reads "A bar chart for five categories. The "S" series shows the highest overall values." Chart.js 4.5.1 stacks the two datasets. The value scale runs from 0 to 100, where the same chart without `stacked` runs from 0 to 50. With `options: { scales: { x: { stacked: true }, y: { stacked: true } } }` the library says the bars are stacked, with "S" at the bottom and "T" on top, and gives the highest and lowest total.
 
 **Why it stays.** Few people set `stacked` on the singular spelling. A refusal means following the way Chart.js falls back to `options.scale`, as the two entries above describe. We have not added it.
 

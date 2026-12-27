@@ -191,6 +191,7 @@ const CD141_SENTENCES = [
   ["series 0 stopped part way through an animation", null],
   ["series 0 is in a looping animation", null],
   ["series 0 bar 1 is painted 12.00 px from where its value is", null],
+  ["series 1 bar 0 is not drawn on the bar it is said to be stacked on", null],
   ["series 0 item 1 is drawn 12.00 px from where its value is", null],
   ["series 0 draws a line the words do not mention", null],
   ["series 0 has a filled area the words do not describe", "line-filled"],
@@ -412,7 +413,7 @@ test("CD-141: each check gives its difference the kind that makes it a warning o
   }
   assert.ok(fieldsChecked >= 30, `${fieldsChecked} fields read`);
   // CD-149 added three: the fill sentence at the thin edge and at the tip rule, and the tip rule's word for a series of points.
-  assert.equal(sites.length, 103, "the number of places that give a difference (pin: update it with the check you add; 117 before CD-166 took the sixteen oversized checks out; 101 before CD-166-2 split the share check in two and added the wide-line check)");
+  assert.equal(sites.length, 104, "the number of places that give a difference (pin: update it with the check you add; 117 before CD-166 took the sixteen oversized checks out; 101 before CD-166-2 split the share check in two and added the wide-line check; 103 before the stacked-column check)");
 });
 
 // The warning each kind becomes: its fields, the claims it is worded with, and the sentence.

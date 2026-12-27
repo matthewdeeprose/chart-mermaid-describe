@@ -230,7 +230,8 @@ test("a scales option that is not an object is ignored, as Chart.js ignores it, 
     assert.equal(lib.chartjs.describe(withScales(scales)).supported, true, JSON.stringify(scales));
   }
   // An entry that is an object still counts: a stacked scale, and a second value axis.
-  assert.deepEqual(lib.chartjs.describe(withScales({ y: { stacked: true } })), { supported: false, reason: "stacked" });
+  const twoSeries = { type: "bar", data: { labels: ["A", "B", "C"], datasets: [{ data: [1, 2, 3] }, { data: [3, 2, 1] }] }, options: { scales: { y: { stacked: true } } } };
+  assert.deepEqual(lib.chartjs.describe(twoSeries), { supported: false, reason: "stacked" });
   assert.deepEqual(lib.chartjs.describe(withScales({ z: { axis: "y" } })), { supported: false, reason: "multiple-value-axes" });
 });
 

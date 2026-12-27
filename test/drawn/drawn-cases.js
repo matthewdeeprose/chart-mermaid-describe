@@ -1241,6 +1241,51 @@
         check(`a category tick function returning the index is refused: ${type}`, numbered.reason === "drawn-differs", show(numbered));
       }
     }
+    // Stacked bars of several series are described from the drawing as from the config; one drawn another way than its config says is refused.
+    {
+      const stackedOn = (x, y) => ({ x: { stacked: x }, y: { stacked: y } });
+      const rows = [["North", [10, 20, 30], "#005c84"], ["South", [5, 15, 25], "#c65300"], ["East", [8, 4, 6], "#1e823c"]];
+      const stacked = (count, options = {}) => ({ type: "bar", data: { labels: ["Jan", "Feb", "Mar"], datasets: rows.slice(0, count).map(([label, data, colour]) => ({ label, data: data.slice(), backgroundColor: colour })) }, options: { scales: stackedOn(true, true), ...options } });
+      const sound = {
+        "two series": stacked(2),
+        "three series": stacked(3),
+        "horizontal bars": stacked(2, { indexAxis: "y" }),
+        "a reversed value axis": stacked(2, { scales: { x: { stacked: true }, y: { stacked: true, reverse: true } } }),
+        "a value axis set to start at zero": stacked(2, { scales: { x: { stacked: true }, y: { stacked: true, min: 0 } } }),
+        "an order set on the datasets": (() => { const c = stacked(2); c.data.datasets[0].order = 2; c.data.datasets[1].order = 1; return c; })(),
+        "one series stacked": stacked(1),
+      };
+      for (const [name, config] of Object.entries(sound)) {
+        const expected = describe(copy(config));
+        const drawnChart = draw(config);
+        const got = describeChart(drawnChart);
+        check(`stacked bars described from the drawing as from the config: ${name}`, expected.supported && got.supported === true && !got.warnings.length && same(got, expected) && got.detailed.includes("The bars are stacked") === !name.startsWith("one"), `${show(got)} | ${explainChart(drawnChart).differences.join("; ")}`);
+        drawnChart.destroy();
+      }
+      // An axis that starts above 0 draws the first part of each bar short, so it is refused from the drawing too.
+      for (const [name, value] of [["a min above 0", { min: 2 }], ["beginAtZero turned off", { beginAtZero: false }]]) {
+        const drawnChart = draw(stacked(2, { scales: { x: { stacked: true }, y: { stacked: true, ...value } } }));
+        const got = describeChart(drawnChart);
+        check(`stacked bars on an axis starting above zero are refused: ${name}`, got.supported === false && got.reason === "stacked", show(got));
+        drawnChart.destroy();
+      }
+      // What Chart.js draws differs from what the config, read now, says: each is refused.
+      const refused = (name, before, change, plugins) => {
+        const config = before;
+        if (plugins) config.plugins = plugins;
+        const drawnChart = draw(config);
+        if (change) change(drawnChart);
+        const explained = explainChart(drawnChart);
+        check(`a stacked chart drawn another way is refused: ${name}`, explained.verdict.reason === "drawn-differs", reading(explained));
+        drawnChart.destroy();
+      };
+      refused("the config says stacked and it is drawn unstacked", stacked(2, { scales: stackedOn(false, false) }), (c) => { c.config.options.scales.x.stacked = true; c.config.options.scales.y.stacked = true; });
+      refused("the config says stacked and only the values are stacked", stacked(2, { scales: stackedOn(false, true) }), (c) => { c.config.options.scales.x.stacked = true; });
+      refused("the config says unstacked and it is drawn stacked", stacked(2), (c) => { c.config.options.scales.x.stacked = false; c.config.options.scales.y.stacked = false; });
+      refused("the last series is flattened by a plugin", stacked(2), null, [{ id: "flatten", beforeDatasetsDraw: (c) => { for (const bar of c.getDatasetMeta(1).data) bar.y = bar.base; } }]);
+      refused("the last series' values are changed after it is drawn", stacked(2), (c) => { c.data.datasets[1].data = [0, 0, 0]; });
+      refused("a later series starts from zero", stacked(2), null, [{ id: "drop", beforeDatasetsDraw: (c) => { for (const bar of c.getDatasetMeta(1).data) bar.base = c.scales.y.getPixelForValue(0); } }]);
+    }
     return results;
   };
 })();

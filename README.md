@@ -29,7 +29,7 @@ Read [docs/STANDARD.md](docs/STANDARD.md) to see the wording rules for the four 
 
 ## What it does not do
 
-- From Chart.js, it describes bar, line, pie, doughnut, radar and scatter charts. It refuses every other Chart.js type, and some charts of those types too, such as stacked ones. See [When the Chart.js call says no](#when-the-chartjs-call-says-no).
+- From Chart.js, it describes bar, line, pie, doughnut, radar and scatter charts. It refuses every other Chart.js type, and some charts of those types too, such as stacked lines and areas. See [When the Chart.js call says no](#when-the-chartjs-call-says-no).
 - For a Chart.js radar chart, it names the scale's ends only where the config sets them, and never the number of rings. Chart.js works those out when it draws the chart, and the library reads the config alone.
 - From Mermaid, it describes 28 kinds: 25 diagram types and three charts. When it has no module for a Mermaid type, it writes no description and says so.
 - It writes in English. It has no setting for another language.
@@ -265,7 +265,7 @@ These are the reasons:
 - `unsupported-series-type`: a series has its own `type` that is not bar or line, or, in a pie or doughnut, not the chart's own type, or, in a radar, not radar.
 - `multi-line-title`: the title runs over more than one line.
 - `hidden-series`: a series is hidden (`hidden: true`, or any other value Chart.js reads as true, such as `1` or `"yes"`).
-- `stacked`: the bars or lines are stacked.
+- `stacked`: the bars or lines are stacked. Two kinds of stacked chart are described. A bar or line chart with one series is described as if it were not stacked. Bars of two or more series, stacked on both axes, are described as stacked, with the highest and lowest total, when every value is 0 or more, no value is missing, no dataset sets `stack`, there is one value axis, the value axis is not logarithmic and does not start above 0 (it sets no `min` above 0, and does not turn `beginAtZero` off without a `min` or `suggestedMin` of 0 or less), and the category axis sets no `min` or `max`.
 - `named-stack-groups`: a dataset sets `stack`.
 - `multiple-value-axes`: the chart has more than one value axis.
 - `time-scale`: the category axis is a time axis.
