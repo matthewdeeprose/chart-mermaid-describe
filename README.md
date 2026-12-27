@@ -292,7 +292,7 @@ These are the reasons:
 
 `invalid-config` also covers a bar, line or pie chart whose picture would not match the words. A series or segment the config draws where nobody can see it, a series under another's fill, bars that overlap, a bar series behind another, a doughnut of outlines, a pie or doughnut option that only changes what is shown, a scatter line that is not drawn or is filled, radar axis names that are not drawn or are covered, a title or axis title laid off the canvas by a negative padding, a `devicePixelRatio` below 0.3 and a `clip` over 1e38 pixels, are not refused: they are described with a warning (see above). The library refuses a chart with:
 
-- a tick `callback` on the category axis of a bar or line chart, which can draw other names than the ones the words use.
+- a tick `callback` on the category axis of a bar or line chart, which can draw other names than the ones the words use. `describeChart` reads the names the chart drew instead: it allows one on a category axis whose names it can compare with the words, and returns `drawn-differs` where they differ.
 - a pie or doughnut whose values are all zero. Segments that all have one colour with no border between them are described, with a `same-colour` warning.
 - a pie or doughnut that sets any `scales`.
 - a radar whose `z` on `grid` or `ticks` is a function or not a number. Grid lines or ring numbers drawn over the series (`z` above 0) are not refused.
@@ -303,7 +303,7 @@ These are the reasons:
 - a title, subtitle or axis title whose text is a function.
 - a scale hook function such as `afterDataLimits`, a `ticks.count` that is not a number, or a tick `callback` or `format` beside a `min` or `max` on the value axis.
 - a series label that is a list.
-- a legend that may be drawn with its own `generateLabels`, which can name the series as something else.
+- a legend that may be drawn with its own `generateLabels`, which can name the series as something else. `describeChart` allows one where every entry it draws is, apart from its text, the entry Chart.js's own function gives (the same colours, key and state), with no series listed twice. It then compares the text with the words, and returns `drawn-differs` where an entry reads otherwise or a name is left out.
 - a bar with a negative `clip`, or a `minBarLength` or an `inflateAmount` over 1 pixel either way, which paint a bar away from its value or cut it.
 - a bar or line value outside a `min` or `max` the author set.
 - a pie or doughnut `rotation` or `radius` the words cannot place, a `weight` that is not a number, a `spacing`, `offset` or `borderWidth` that is negative, text or not a number, a `circular` other than `true` or `false`, a `clip` that is not `false`, `null`, a number or edges, a `layout.padding` the library cannot read or that is negative, and any of these options set by a getter or setter.

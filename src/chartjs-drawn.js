@@ -595,6 +595,78 @@
     return { type: held.type, data: dataWithoutHidden(held.data), options, plugins: held.plugins };
   }
 
+  /** True where the config names its legend entries with a function of its own (a page-wide default is not in the config). */
+  function hasLegendLabelFunction(options) {
+    const legend = isPlainObject(options) && isPlainObject(options.plugins) ? options.plugins.legend : undefined;
+    return isPlainObject(legend) && isPlainObject(legend.labels) && typeof legend.labels.generateLabels === "function";
+  }
+
+  /** The id of the category axis every visible series is plotted along: the one axis whose drawn names checkCategoryNames compares. Else null. */
+  function comparedCategoryAxis(chart) {
+    const metas = visibleMetas(chart);
+    const scale = metas.length > 0 ? metas[0].meta.iScale : undefined;
+    return scale && scale.type === "category" && metas.every(({ meta }) => meta.iScale === scale) ? scale.id : null;
+  }
+
+  /** Two legend entry values that draw alike: the very same value, or two lists of the very same items (a line's dashes). */
+  const sameEntryValue = (a, b) => Object.is(a, b) || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => Object.is(v, b[i])));
+
+  /**
+   * True where the legend is not drawn, or each drawn entry is, in everything but its text, the entry Chart.js's own function gives now for
+   * the same series or segment, with no series listed twice. The checks read an entry's colours, key and state as that function sets them: an entry with no text colour,
+   * say, is drawn in whatever colour was set last and read as not shown. The text is left to checkLegendEntries, as is an entry that stands
+   * for nothing Chart.js's own function lists.
+   */
+  function legendEntriesAsChartsOwn(chart) {
+    if (!hasLegendLabelFunction(chart.config.options)) return true;
+    const legend = chart.legend;
+    if (!legend || !legend.options || !legend.options.display) return true;
+    try {
+      const Chart = chart.constructor;
+      const byType = Chart.overrides && Chart.overrides[chart.config.type];
+      const generate = (byType && byType.plugins && byType.plugins.legend && byType.plugins.legend.labels && byType.plugins.legend.labels.generateLabels) || Chart.defaults.plugins.legend.labels.generateLabels;
+      const own = generate(chart);
+      const id = own.some((entry) => Number.isInteger(entry.index)) ? "index" : "datasetIndex";
+      const items = legend.legendItems || [];
+      const entered = new Set(items.map((item) => item[id]));
+      // A series listed twice shows two keys that look alike. The function stays, unless a named series is left out as well, which
+      // checkLegendEntries tells.
+      if (entered.size < items.length && !own.some((entry) => !entered.has(entry[id]) && !entry.hidden && entry.text)) return false;
+      return items.every((item) => {
+        const twin = own.find((entry) => entry[id] === item[id]);
+        if (!twin) return true;
+        const keys = new Set([...Object.keys(twin), ...Object.keys(item)]);
+        keys.delete("text");
+        return [...keys].every((key) => sameEntryValue(item[key], twin[key]));
+      });
+    } catch (err) {
+      logDebug("Chart.js's own legend entries could not be read", err);
+      return false;
+    }
+  }
+
+  /**
+   * A copy of configOf's answer for the words describeChart reads, without the two label functions whose work the drawn chart shows: the
+   * legend's (checkLegendEntries compares the entries drawn) and the tick function on the compared category axis (checkCategoryNames compares
+   * the names drawn). describe(config) has no drawing to compare, and still refuses both. A tick function on any other index axis stays, and
+   * so does a legend function whose entries are not drawn as Chart.js's own are.
+   */
+  function withoutLabelFunctions(config, axisId, liftLegend) {
+    if (!isPlainObject(config.options)) return config;
+    const options = { ...config.options };
+    if (liftLegend && hasLegendLabelFunction(options)) {
+      const { legend } = options.plugins;
+      const { generateLabels, ...labels } = legend.labels;
+      options.plugins = { ...options.plugins, legend: { ...legend, labels } };
+    }
+    const scale = axisId !== null && isPlainObject(options.scales) ? options.scales[axisId] : undefined;
+    if (isPlainObject(scale) && isPlainObject(scale.ticks) && typeof scale.ticks.callback === "function") {
+      const { callback, ...ticks } = scale.ticks;
+      options.scales = { ...options.scales, [axisId]: { ...scale, ticks } };
+    }
+    return { ...config, options };
+  }
+
   // ---------------------------------------------------------------------
   // What the words would say, read from the same config by the same files
   // ---------------------------------------------------------------------
@@ -890,7 +962,8 @@
   /**
    * The legend's entries say what the words say (catching a generateLabels that renames them, a label
    * changed with no update, and a label that is a list, drawn on two lines). Read only when Chart.js draws the legend. Each entry is
-   * matched by the dataset (or, for a pie, the segment) it stands for.
+   * matched by the dataset (or, for a pie, the segment) it stands for. Where the config has a legend label function of its own, each named
+   * series (segment) that is switched on must have an entry too: the function can leave one out.
    */
   function checkLegendEntries(chart, claims) {
     const legend = chart.legend;
@@ -898,7 +971,18 @@
     const found = [];
     const pie = claims.family === "proportion";
     const names = pie ? claims.segmentNames : claims.seriesNames;
-    for (const item of legend.legendItems || []) {
+    const items = legend.legendItems || [];
+    // A missing entry is read as one with no text, so it is told as a renamed entry is.
+    const missing = [];
+    if (hasLegendLabelFunction(chart.config.options)) {
+      const entered = new Set(items.map((item) => (pie ? item.index : item.datasetIndex)));
+      names.forEach((name, at) => {
+        if (name === null || name === undefined || name === "" || entered.has(at)) return;
+        if (pie ? itemSwitchedOff(chart, at) : !chart.isDatasetVisible(at)) return;
+        missing.push(pie ? { index: at, text: "" } : { datasetIndex: at, text: "" });
+      });
+    }
+    for (const item of [...items, ...missing]) {
       const at = pie ? item.index : item.datasetIndex;
       if (!Number.isInteger(at) || at < 0 || at >= names.length) {
         found.push(difference("a legend entry stands for no series the words name"));
@@ -1789,7 +1873,7 @@
       shownScale = pixelScale(chart);
       const notDrawn = notDrawnBecause(chart);
       if (notDrawn !== null) return { ...none, notDrawn, verdict: refuse(DRAWN_REASONS.NOT_DRAWN) };
-      const config = configOf(chart);
+      const config = withoutLabelFunctions(configOf(chart), comparedCategoryAxis(chart), legendEntriesAsChartsOwn(chart));
       const words = frontCore().describe(config);
       if (!words.supported) return { ...none, verdict: words };
       // `found` holds each difference with its kind; `differences`, as explainChart reports it, is their sentences.
@@ -1880,6 +1964,8 @@
     difference,
     // For tests: whether a segment is one the page switched off.
     itemSwitchedOff,
+    // For tests: whether a legend label function's entries are drawn as Chart.js's own are.
+    legendEntriesAsChartsOwn,
     // For tests: which title an override key names.
     titleIdOf,
     // For tests: the config describe(config) is given for a drawn chart, with no dataset's own `hidden`.

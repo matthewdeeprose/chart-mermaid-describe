@@ -1189,6 +1189,58 @@
       check("a gradient line under a wider solid one is still told", (got.warnings || []).some((w) => w.kind === "series-not-seen"), show(got));
       covered.destroy();
     }
+    // A legend label function, or a tick function on the category axis: described where the chart drawn is the chart with no function, and
+    // told or refused where it is not.
+    {
+      const ownOf = (type) => Chart.overrides[type]?.plugins?.legend?.labels?.generateLabels || Chart.defaults.plugins.legend.labels.generateLabels;
+      const pie = (type) => type === "pie" || type === "doughnut";
+      const chartOf = (type, count) => {
+        if (pie(type)) return doughnut({}, {}, type);
+        const series = [{ label: "North", data: [10, 30, 20], backgroundColor: "#005c84", borderColor: "#005c84" }, { label: "South", data: [25, 15, 35], backgroundColor: "#c83c28", borderColor: "#c83c28" }];
+        return { type, data: { labels: DAYS.slice(), datasets: series.slice(0, count) }, options: {} };
+      };
+      const labelled = (config, generateLabels) => ({ ...config, options: { ...config.options, plugins: { legend: { labels: { generateLabels } } } } });
+      const changed = (type, change) => (chart) => change(ownOf(type)(chart));
+      const answer = (config) => {
+        const chart = draw(config);
+        const got = describeChart(chart);
+        chart.destroy();
+        return got;
+      };
+      const words = (got) => JSON.stringify([got.supported, got.reason, got.short, got.detailed, (got.warnings || []).map((w) => w.sentence)]);
+      for (const type of ["bar", "line", "radar", "pie", "doughnut"]) {
+        for (const count of pie(type) ? [1] : [1, 2]) {
+          const of = `${type}, ${count} series`;
+          const plain = answer(chartOf(type, count));
+          for (const [name, fn] of [["Chart.js's own function", ownOf(type)], ["its entries in another order", changed(type, (items) => items.slice().reverse())]]) {
+            const got = answer(labelled(chartOf(type, count), fn));
+            check(`a legend function, the words of no function: ${name}, ${of}`, got.supported === true && words(got) === words(plain), `${show(got)} against ${show(plain)}`);
+          }
+          const uncoloured = answer(labelled(chartOf(type, count), changed(type, (items) => items.map(({ fontColor, ...item }) => item))));
+          check(`a legend function with no text colour stays refused: ${of}`, uncoloured.reason === "invalid-config", show(uncoloured));
+          const twice = answer(labelled(chartOf(type, count), changed(type, (items) => [...items, { ...items[0] }])));
+          check(`a legend function that lists an entry twice stays refused: ${of}`, twice.reason === "invalid-config", show(twice));
+        }
+        const count = pie(type) ? 1 : 2;
+        for (const [name, change] of [
+          ["renamed", (items) => items.map((item, i) => (i === 0 ? { ...item, text: "Apples" } : item))],
+          ["one entry dropped", (items) => items.slice(0, -1)],
+          ["every entry dropped", () => []],
+          ["one named twice and another missing", (items) => items.map((item, i) => (i === 1 ? { ...items[0] } : item))],
+        ]) {
+          const got = answer(labelled(chartOf(type, count), changed(type, change)));
+          check(`a legend function that changes the legend is refused: ${name}, ${type}`, got.reason === "drawn-differs", show(got));
+        }
+      }
+      for (const type of ["bar", "line"]) {
+        const ticked = (callback) => ({ ...chartOf(type, 2), options: { scales: { x: { ticks: { callback } } } } });
+        const plain = answer(chartOf(type, 2));
+        const named = answer(ticked(function (value) { return this.getLabelForValue(value); }));
+        check(`a category tick function returning the names: ${type}`, named.supported === true && words(named) === words(plain), `${show(named)} against ${show(plain)}`);
+        const numbered = answer(ticked((value) => value));
+        check(`a category tick function returning the index is refused: ${type}`, numbered.reason === "drawn-differs", show(numbered));
+      }
+    }
     return results;
   };
 })();

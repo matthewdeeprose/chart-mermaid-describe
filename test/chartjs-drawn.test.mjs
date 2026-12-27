@@ -565,6 +565,60 @@ test("CD-141b: itemSwitchedOff is true only where the chart says the item is off
   assert.equal(drawn.itemSwitchedOff({}, 0), false);
 });
 
+// A legend label function is read past only where its entries are drawn as Chart.js's own are: a fake chart whose "own" function is given.
+const legendChart = (own, items, { display = true, fn = () => [], type = "bar" } = {}) => ({
+  config: { type, options: { plugins: { legend: { labels: { generateLabels: fn } } } } },
+  constructor: { overrides: {}, defaults: { plugins: { legend: { labels: { generateLabels: own } } } } },
+  legend: { options: { display }, legendItems: items },
+});
+const entry = (datasetIndex, more = {}) => ({ text: `S${datasetIndex}`, datasetIndex, fillStyle: "#005c84", strokeStyle: "#005c84", lineWidth: 1, fontColor: "#666", lineDash: [], hidden: false, ...more });
+const twoEntries = () => [entry(0), entry(1, { fillStyle: "#c83c28" })];
+
+test("legendEntriesAsChartsOwn is true where the entries differ from Chart.js's own in their text and order alone", () => {
+  const entries = drawn.legendEntriesAsChartsOwn;
+  assert.equal(typeof entries, "function", "the build has no legendEntriesAsChartsOwn()");
+  assert.equal(entries(legendChart(twoEntries, twoEntries())), true);
+  assert.equal(entries(legendChart(twoEntries, twoEntries().reverse())), true);
+  assert.equal(entries(legendChart(twoEntries, twoEntries().map((e) => ({ ...e, text: "Renamed" })))), true, "the text is checkLegendEntries' to compare");
+  assert.equal(entries(legendChart(twoEntries, [entry(0)])), true, "a missing entry is checkLegendEntries' to tell");
+  assert.equal(entries(legendChart(twoEntries, [])), true);
+});
+
+test("legendEntriesAsChartsOwn is false where an entry is drawn any other way", () => {
+  const entries = drawn.legendEntriesAsChartsOwn;
+  const changed = (change) => legendChart(twoEntries, twoEntries().map((e, i) => (i === 0 ? change(e) : e)));
+  assert.equal(entries(changed(({ fontColor, ...rest }) => rest)), false, "no text colour");
+  assert.equal(entries(changed((e) => ({ ...e, fontColor: "#eee" }))), false, "another text colour");
+  assert.equal(entries(changed((e) => ({ ...e, fillStyle: "#c83c28" }))), false, "another key colour");
+  assert.equal(entries(changed((e) => ({ ...e, hidden: true }))), false, "struck through");
+  assert.equal(entries(changed((e) => ({ ...e, pointStyle: "cross" }))), false, "a field Chart.js's own does not set");
+  assert.equal(entries(changed((e) => ({ ...e, lineDash: [4, 4] }))), false, "dashes");
+  assert.equal(entries(legendChart(() => { throw new Error("no"); }, twoEntries())), false, "Chart.js's own cannot be read");
+});
+
+test("legendEntriesAsChartsOwn is false where a series is listed twice and no named series is left out", () => {
+  const entries = drawn.legendEntriesAsChartsOwn;
+  assert.equal(entries(legendChart(twoEntries, [...twoEntries(), entry(0)])), false);
+  assert.equal(entries(legendChart(twoEntries, [entry(0), entry(0)])), true, "the series left out is checkLegendEntries' to tell");
+  const unnamed = () => [entry(0, { text: undefined }), entry(1, { fillStyle: "#c83c28" })];
+  assert.equal(entries(legendChart(unnamed, [entry(1, { fillStyle: "#c83c28" }), entry(1, { fillStyle: "#c83c28" })])), false, "nothing tells an unnamed series left out");
+});
+
+test("legendEntriesAsChartsOwn pairs a pie's entries by their segment, and leaves an entry for nothing listed to the legend check", () => {
+  const entries = drawn.legendEntriesAsChartsOwn;
+  const segments = () => [{ text: "A", index: 0, fontColor: "#666" }, { text: "B", index: 1, fontColor: "#666" }];
+  assert.equal(entries(legendChart(segments, segments().reverse(), { type: "pie" })), true);
+  assert.equal(entries(legendChart(segments, [{ text: "A", index: 0 }], { type: "pie" })), false, "no text colour");
+  assert.equal(entries(legendChart(segments, [{ text: "Fruit", datasetIndex: 0 }], { type: "pie" })), true, "a dataset's entry on a pie is refused by the legend check");
+});
+
+test("legendEntriesAsChartsOwn asks nothing of a chart with no legend label function, or with its legend off", () => {
+  const entries = drawn.legendEntriesAsChartsOwn;
+  const unread = () => { throw new Error("Chart.js's own was read"); };
+  assert.equal(entries(legendChart(unread, [], { display: false })), true);
+  assert.equal(entries(legendChart(unread, [], { fn: null })), true);
+});
+
 test("CD-141b: the arcs check and the pixel check skip a switched-off segment before they read its arc", () => {
   const code = (file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8")
