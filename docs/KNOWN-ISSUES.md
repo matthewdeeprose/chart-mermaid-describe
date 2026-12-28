@@ -278,13 +278,9 @@ In the examples, `describe(config)` reads the config, and `describeChart(chart)`
 
 ### Scatter charts
 
-#### A series with `type: "line"` on a scatter chart is refused
+#### Some `type: "line"` series on a scatter chart are still refused
 
-**What you see.** A scatter chart that draws its line of best fit as a `line` series gets no description.
-
-**Example.** `{ type: "scatter", data: { datasets: [{ label: "Students", data: [{ x: 1, y: 2 }, { x: 2, y: 4 }, { x: 3, y: 5 }] }, { type: "line", label: "Best fit", data: [{ x: 1, y: 2 }, { x: 3, y: 5 }] }] } }`. Both calls refuse it with the reason `unsupported-series-type`. Give the best-fit series `showLine: true` instead of `type: "line"` (and `pointRadius: 0` to hide its points), and both calls describe it.
-
-**Why it stays.** `showLine` draws the same line, so there is a simple way to write the chart that works.
+A line series on a scatter chart is described when it draws the same picture as a scatter series with showLine: true. It is refused when it is listed first and you set no x scale, when its line is switched off, or when you set options for one series type only (options.datasets.line or options.datasets.scatter). describe(config) gives the reason unsupported-series-type; describeChart(chart) can give drawn-differs instead.
 
 ## Known issues in the Mermaid descriptions
 

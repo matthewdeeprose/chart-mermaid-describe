@@ -1315,6 +1315,38 @@
       refused("the last line's values are changed after it is drawn", piled(2), (c) => { c.data.datasets[1].data = [1, 1, 1]; });
       refused("areas said and none drawn", piled(2), (c) => { c.config.data.datasets.forEach((d) => (d.fill = true)); });
     }
+
+    // A `line` series on a scatter chart, the usual way to draw a best-fit line: described where it draws as a scatter series with a line.
+    {
+      const dots = () => ({ label: "Students", data: [{ x: 1, y: 2 }, { x: 2, y: 4 }, { x: 3, y: 5 }, { x: 4, y: 9 }], backgroundColor: "rgb(200, 0, 0)", borderColor: "rgb(200, 0, 0)" });
+      const fit = (extra = {}) => ({ type: "line", label: "Best fit", data: [{ x: 1, y: 2 }, { x: 4, y: 8 }], backgroundColor: "rgb(0, 0, 200)", borderColor: "rgb(0, 0, 200)", ...extra });
+      const mixed = (datasets, options) => ({ type: "scatter", data: { datasets }, ...(options === undefined ? {} : { options }) });
+      const titled = { scales: { x: { title: { display: true, text: "Hours" } }, y: { title: { display: true, text: "Marks" } } } };
+      const soundMixed = {
+        "a best-fit line": mixed([dots(), fit()]),
+        "with no points on the line": mixed([dots(), fit({ pointRadius: 0 })]),
+        "dashed, with titled axes": mixed([dots(), fit({ borderDash: [6, 4] })], titled),
+        "listed first, the x scale set": mixed([fit(), dots()], { scales: { x: { type: "linear" } } }),
+      };
+      for (const [name, config] of Object.entries(soundMixed)) {
+        const expected = describe(copy(config));
+        const drawnChart = draw(config);
+        const got = describeChart(drawnChart);
+        check(`a line series on a scatter chart described from the drawing as from the config: ${name}`, expected.supported && got.supported === true && !got.warnings.length && same(got, expected) && got.detailed.includes("has its points joined by a line"), `${show(got)} | ${explainChart(drawnChart).differences.join("; ")}`);
+        drawnChart.destroy();
+      }
+      const refusedMixed = (name, config, reason) => {
+        const drawnChart = draw(config);
+        const got = describeChart(drawnChart);
+        check(`a line series on a scatter chart refused from the drawing: ${name}`, got.supported === false && got.reason === reason, show(got));
+        drawnChart.destroy();
+      };
+      refusedMixed("its line is off", mixed([dots(), fit({ showLine: false })]), "unsupported-series-type");
+      refusedMixed("a setting for line series only", mixed([dots(), fit()], { datasets: { line: { tension: 0.4 } } }), "unsupported-series-type");
+      // With no x scale set, Chart.js makes the x axis a category axis for a line listed first.
+      refusedMixed("listed first with no x scale", mixed([fit(), dots()]), "drawn-differs");
+      refusedMixed("its points moved by a plugin", { ...mixed([dots(), fit()]), plugins: [{ id: "move", beforeDatasetsDraw: (c) => { for (const point of c.getDatasetMeta(1).data) point.y += 25; } }] }, "drawn-differs");
+    }
     return results;
   };
 })();
