@@ -1,6 +1,6 @@
-// Stacked charts that are described: a chart of one series (described as the same chart unstacked), and bars of two or more series
-// stacked on both axes (which also say that they are stacked, and give the highest and lowest whole bar). Every other stacked chart
-// is refused, with the reason it had before.
+// Stacked charts that are described: a chart of one series (described as the same chart unstacked), bars of two or more series
+// stacked on both axes, and lines or areas of two or more series stacked on the value axis. The last two also say that they are
+// stacked, and give the highest and lowest total. Every other stacked chart is refused, with the reason it had before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -184,8 +184,6 @@ test("stacked bars wide enough to reach the next category are told as drawn over
 test("every other stacked chart of several series is refused as stacked", () => {
   const rows = [["North", [10, 20, 30]], ["South", [5, 15, 25]]];
   const refused = {
-    lines: chart(rows, { type: "line" }),
-    areas: chart(rows.map(([l, d]) => [l, d, { fill: true }]), { type: "line" }),
     "bar and line": chart([rows[0], ["South", [5, 15, 25], { type: "line" }]]),
     "a stack name": chart(rows.map(([l, d]) => [l, d, { stack: "one" }])),
     "a negative value": chart([rows[0], ["South", [5, -15, 25]]]),
@@ -215,4 +213,126 @@ test("a chart that is not stacked says nothing of stacking or totals", () => {
   assert.equal(stackSentence(plain), null);
   assert.deepEqual(totals(plain), []);
   assert.equal("stackedBars" in lib.chartjs.toModel(two({ scales: null })), false);
+  assert.equal("stackedLines" in lib.chartjs.toModel(chart([["North", [10, 20, 30]], ["South", [5, 15, 25]]], { scales: null, type: "line" })), false);
+});
+
+// Stacked lines and stacked areas.
+
+const NORTH_SOUTH = [["North", [10, 20, 30]], ["South", [5, 15, 25]]];
+const lines = (rows = NORTH_SOUTH, options = {}) => chart(rows, { type: "line", ...options });
+const areas = (fills = [true, true], options = {}) => lines(NORTH_SOUTH.map(([l, d], i) => [l, d, { fill: fills[i] }]), options);
+const linesSentence = (got) => (/The (lines|areas) are stacked[^<]*?series up to it\./.exec(got.detailed) || [null])[0];
+
+test("stacked lines and areas say they are stacked and give the totals, and every other sentence is the unstacked chart's", () => {
+  for (const [config, kind, sentence] of [
+    [lines(), "line", 'The lines are stacked, with "North" at the bottom and "South" on top. Each line shows the total of the series up to it.'],
+    [areas(), "area", 'The areas are stacked, with "North" at the bottom and "South" on top. The top edge of each area shows the total of the series up to it.'],
+  ]) {
+    const got = described(config);
+    const plain = described({ ...config, options: {} });
+    assert.equal(linesSentence(got), sentence);
+    assert.deepEqual(totals(got), ['Highest total: 55 ("Mar").', 'Lowest total: 15 ("Jan").']);
+    assert.equal(got.warnings, undefined);
+    assert.match(got.short, new RegExp(`^A stacked ${kind} chart over three months\\.`));
+    const without = got.detailed
+      .replace(` ${sentence}`, "")
+      .replace(/\n<li>(Highest|Lowest) total:.*?<\/li>/g, "")
+      .replace(`This stacked ${kind} chart`, "This line chart");
+    // The unstacked areas warn that the picture does not show "South", which lies under "North" there and on top of it here.
+    assert.equal(without, plain.detailed.replace(/<section class="chart-describe-warnings">[\s\S]*?<\/section>\n/, ""));
+  }
+});
+
+test("three series of lines are named from the bottom up, in the order Chart.js piles them", () => {
+  const rows = [...NORTH_SOUTH, ["East", [1, 2, 3]]];
+  assert.match(described(lines(rows)).detailed, /The lines are stacked, with "North" at the bottom, then "South", and "East" on top\./);
+  const ordered = lines(rows);
+  ordered.data.datasets[0].order = 2;
+  ordered.data.datasets[1].order = 1;
+  assert.match(described(ordered).detailed, /with "East" at the bottom, then "South", and "North" on top\./);
+});
+
+test("a tie for the highest total names each place", () => {
+  const got = described(lines([["North", [10, 20, 20]], ["South", [5, 15, 15]]]));
+  assert.deepEqual(totals(got), ['Highest total: 35 ("Feb" and "Mar").', 'Lowest total: 15 ("Jan").']);
+});
+
+test("a reversed value axis names the ends the lines are drawn at", () => {
+  const got = described(lines(NORTH_SOUTH, { scales: { y: { stacked: true, reverse: true } } }));
+  assert.match(got.detailed, /with "North" at the top and "South" at the bottom\. Each line shows/);
+});
+
+test("stacked lines need only the value axis stacked, and are described on a value axis that starts above 0", () => {
+  const expected = described(lines());
+  assert.deepEqual(described(lines(NORTH_SOUTH, { scales: { y: { stacked: true } } })), expected);
+  assert.deepEqual(described(lines(NORTH_SOUTH, { scales: { x: { stacked: false }, y: { stacked: true } } })), expected);
+  for (const y of [{ stacked: true, beginAtZero: false }, { stacked: true, min: 8 }]) {
+    assert.equal(described(lines(NORTH_SOUTH, { scales: { y } })).short, expected.short);
+    assert.equal(described(areas([true, true], { scales: { y } })).short, described(areas()).short);
+  }
+});
+
+test("an end set on the value axis is read at the running totals, not at each series' own values", () => {
+  // South's own lowest value is 5, under the axis's start of 8, and its line is drawn at 15.
+  assert.equal(described(lines(NORTH_SOUTH, { scales: { y: { stacked: true, min: 8 } } })).supported, true);
+  assert.deepEqual(describe(lines(NORTH_SOUTH, { scales: { y: { stacked: true, min: 12 } } })), STACKED);
+  // No value of either series passes 40, and the top line ends at 55.
+  assert.deepEqual(describe(lines(NORTH_SOUTH, { scales: { y: { stacked: true, max: 40 } } })), STACKED);
+  assert.equal(described(lines(NORTH_SOUTH, { scales: { y: { stacked: true, max: 55 } } })).supported, true);
+});
+
+test("every fill that runs down to the axis or to the series below is read as an area", () => {
+  const expected = described(areas());
+  for (const fills of [["origin", "origin"], ["start", "start"], ["stack", "stack"], [true, "-1"], ["origin", "-1"], ["stack", true]]) {
+    assert.deepEqual(described(areas(fills)), expected, JSON.stringify(fills));
+  }
+});
+
+test("the other stacked line charts are refused as stacked", () => {
+  const three = [...NORTH_SOUTH, ["East", [1, 2, 3]]];
+  const reordered = lines(three.map(([l, d], i) => [l, d, { fill: i === 0 ? true : "-1", order: 3 - i }]));
+  const refused = {
+    "one series filled of two": areas([true, false]),
+    "-1 on the first series": areas(["-1", "-1"]),
+    "-1 where the dataset before is not the series below": reordered,
+    "a fill to the end": areas(["end", "end"]),
+    "a fill to another dataset": areas([true, 0]),
+    "a fill to a relative number": areas([true, -1]),
+    "a fill to a value": areas([{ value: 0 }, { value: 0 }]),
+    "a fill of a shape": areas(["shape", "shape"]),
+    "a fill object": areas([{ target: "origin" }, { target: "origin" }]),
+    "an area nobody can see": lines(NORTH_SOUTH.map(([l, d]) => [l, d, { fill: true, backgroundColor: "rgba(0,0,0,0)" }])),
+    "areas with the filler switched off": areas([true, true], { options: { plugins: { filler: false } } }),
+    "areas drawn at another time": areas([true, true], { options: { plugins: { filler: { drawTime: "beforeDraw" } } } }),
+    "areas on a reversed value axis": areas([true, true], { scales: { y: { stacked: true, reverse: true } } }),
+    "horizontal lines": lines(NORTH_SOUTH, { scales: both, options: { indexAxis: "y" } }),
+    "an end on a linear category axis": lines(NORTH_SOUTH, { labels: ["2019", "2020", "2021"], scales: { x: { type: "linear", max: 2020 }, y: { stacked: true } } }),
+    "no line": lines([NORTH_SOUTH[0], ["South", [5, 15, 25], { showLine: false }]]),
+    "a stepped line": lines([NORTH_SOUTH[0], ["South", [5, 15, 25], { stepped: true }]]),
+    "a line that spans gaps": lines([NORTH_SOUTH[0], ["South", [5, 15, 25], { spanGaps: true }]]),
+    "a logarithmic value axis": lines(NORTH_SOUTH, { scales: { y: { stacked: true, type: "logarithmic" } } }),
+    "a start on the category axis": lines(NORTH_SOUTH, { scales: { x: { min: 1 }, y: { stacked: true } } }),
+    "a negative value": lines([NORTH_SOUTH[0], ["South", [5, -15, 25]]]),
+    "a gap": lines([NORTH_SOUTH[0], ["South", [5, null, 25]]]),
+    "a stack name": lines(NORTH_SOUTH.map(([l, d]) => [l, d, { stack: "one" }])),
+    "two value axes": lines([NORTH_SOUTH[0], ["South", [5, 15, 25], { yAxisID: "y1" }]], { scales: { y: { stacked: true }, y1: { stacked: true } } }),
+    "the category axis only": lines(NORTH_SOUTH, { scales: { x: { stacked: true } } }),
+  };
+  for (const [name, config] of Object.entries(refused)) assert.deepEqual(describe(config), STACKED, name);
+});
+
+test("what lies under a stacked area is read where the series is drawn", () => {
+  // South is under North's fill when unstacked, and on top of it when stacked.
+  assert.equal(described(areas()).warnings, undefined);
+  assert.deepEqual(described(areas([true, true], { scales: null })).warnings.map((w) => w.kind), ["series-not-seen"]);
+  // A series of zeros lies on the line below, under its solid fill.
+  const flat = described(lines([["North", [10, 20, 30], { fill: true }], ["South", [0, 0, 0], { fill: true }]]));
+  assert.deepEqual(flat.warnings.map((w) => [w.kind, w.series]), [["series-not-seen", 1]]);
+});
+
+test("a chart of one series of stacked lines or areas is described as the unstacked chart", () => {
+  for (const extra of [{}, { fill: true }]) {
+    const one = [["North", [10, 20, 30], extra]];
+    assert.deepEqual(described(lines(one)), described(lines(one, { scales: null })));
+  }
 });

@@ -1285,6 +1285,35 @@
       refused("the last series is flattened by a plugin", stacked(2), null, [{ id: "flatten", beforeDatasetsDraw: (c) => { for (const bar of c.getDatasetMeta(1).data) bar.y = bar.base; } }]);
       refused("the last series' values are changed after it is drawn", stacked(2), (c) => { c.data.datasets[1].data = [0, 0, 0]; });
       refused("a later series starts from zero", stacked(2), null, [{ id: "drop", beforeDatasetsDraw: (c) => { for (const bar of c.getDatasetMeta(1).data) bar.base = c.scales.y.getPixelForValue(0); } }]);
+
+      // Stacked lines and areas, the same way.
+      const piled = (count, { fill, y = {}, options = {} } = {}) => ({ type: "line", data: { labels: ["Jan", "Feb", "Mar"], datasets: rows.slice(0, count).map(([label, data, colour]) => ({ label, data: data.slice(), borderColor: colour, backgroundColor: colour, ...(fill === undefined ? {} : { fill }) })) }, options: { scales: { y: { stacked: true, ...y } }, ...options } });
+      const soundLines = {
+        "two lines": piled(2),
+        "three lines": piled(3),
+        "lines with no points": piled(2, { options: { elements: { point: { radius: 0 } } } }),
+        "lines on a reversed value axis": piled(2, { y: { reverse: true } }),
+        "lines on an axis starting above zero": piled(2, { y: { min: 8 } }),
+        "solid areas": piled(2, { fill: true }),
+        "see-through areas": (() => { const c = piled(3, { fill: true }); c.data.datasets.forEach((d) => (d.backgroundColor += "66")); return c; })(),
+        "areas filled to the series below": (() => { const c = piled(3, { fill: "-1" }); c.data.datasets[0].fill = "origin"; return c; })(),
+        "areas filled as a stack": piled(3, { fill: "stack" }),
+        "areas with an order set": (() => { const c = piled(2, { fill: "origin" }); c.data.datasets[0].order = 2; c.data.datasets[1].order = 1; return c; })(),
+        "areas on an axis starting above zero": piled(2, { fill: "start", y: { beginAtZero: false } }),
+      };
+      for (const [name, config] of Object.entries(soundLines)) {
+        const expected = describe(copy(config));
+        const drawnChart = draw(config);
+        const got = describeChart(drawnChart);
+        const word = name.includes("areas") ? "The areas are stacked" : "The lines are stacked";
+        check(`stacked lines described from the drawing as from the config: ${name}`, expected.supported && got.supported === true && !got.warnings.length && same(got, expected) && got.detailed.includes(word), `${show(got)} | ${explainChart(drawnChart).differences.join("; ")}`);
+        drawnChart.destroy();
+      }
+      refused("stacked lines said and drawn unstacked", piled(2, { y: { stacked: false } }), (c) => { c.config.options.scales.y.stacked = true; });
+      refused("unstacked lines said and drawn stacked", piled(2), (c) => { c.config.options.scales.y.stacked = false; });
+      refused("the last line's points are moved by a plugin", piled(2), null, [{ id: "move", beforeDatasetsDraw: (c) => { for (const point of c.getDatasetMeta(1).data) point.y += 20; } }]);
+      refused("the last line's values are changed after it is drawn", piled(2), (c) => { c.data.datasets[1].data = [1, 1, 1]; });
+      refused("areas said and none drawn", piled(2), (c) => { c.config.data.datasets.forEach((d) => (d.fill = true)); });
     }
     return results;
   };
