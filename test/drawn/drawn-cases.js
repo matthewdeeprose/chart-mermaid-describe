@@ -1347,6 +1347,51 @@
       refusedMixed("listed first with no x scale", mixed([fit(), dots()]), "drawn-differs");
       refusedMixed("its points moved by a plugin", { ...mixed([dots(), fit()]), plugins: [{ id: "move", beforeDatasetsDraw: (c) => { for (const point of c.getDatasetMeta(1).data) point.y += 25; } }] }, "drawn-differs");
     }
+
+    // A colour string the shared reader does not know, and a title given by a function.
+    {
+      const red = "rgb(200, 0, 0)";
+      const series = (label, data, colour, extra = {}) => ({ label, data, borderColor: colour, backgroundColor: colour, ...extra });
+      const two = (type, colour, extra = {}) => ({ type, data: { labels: ["Jan", "Feb", "Mar"], datasets: [series("North", [2, 9, 4], colour, { ...(type === "line" ? { pointRadius: 0 } : {}), ...extra }), series("South", [7, 3, 8], red, type === "line" ? { pointRadius: 0 } : {})] } });
+      const read = (config, plugins) => { const chart = draw(plugins ? { ...config, plugins } : config); const got = describeChart(chart); chart.destroy(); return got; };
+
+      for (const [name, type, colour] of [
+        ["an oklch line", "line", "oklch(0.55 0.15 250)"],
+        ["a color-mix line", "line", "color-mix(in srgb, blue 70%, black)"],
+        ["a currentColor line", "line", "currentColor"],
+        ["an oklch bar chart", "bar", "oklch(0.55 0.15 250)"],
+        ["a line in an invented colour name", "line", "notacolour"],
+        ["a bar chart in an invented colour name", "bar", "notacolour"],
+      ]) {
+        const got = read(two(type, colour));
+        check(`a drawn series is not said to be hidden for its colour's spelling: ${name}`, got.supported && !got.warnings.length && same(got, read(two(type, "rgb(31, 119, 180)"))), show(got));
+      }
+
+      const clear = [{ id: "clear", beforeDatasetDraw: (c, args) => { if (args.index === 0) c.ctx.strokeStyle = "rgba(0, 0, 0, 0)"; } }];
+      for (const [name, config, plugins] of [
+        ["a see-through oklch line", two("line", "oklch(0.55 0.15 250 / 0)")],
+        ["a see-through oklch bar chart", two("bar", "oklch(0.55 0.15 250 / 0)")],
+        ["a transparent line", two("line", "transparent")],
+        ["a hidden series in an invented colour name", two("line", "notacolour", { hidden: true })],
+        ["an invented colour name after a see-through stroke", two("line", "notacolour"), clear],
+      ]) {
+        const got = read(config, plugins);
+        check(`a series that does not show is still said not to: ${name}`, got.supported && got.warnings.some((w) => w.sentence.startsWith('The picture does not show "North"')), JSON.stringify(got.warnings || got));
+      }
+
+      const titled = (text, more = {}) => ({ type: "bar", data: { labels: ["Mon", "Tue"], datasets: [series("Sales", [3, 5], red)] }, options: { plugins: { title: { display: true, text, ...more } } } });
+      for (const [name, text, string] of [
+        ["a fixed string", () => "Sales by day", "Sales by day"],
+        ["a string built from the data", (ctx) => `Sales of ${ctx.chart.data.datasets[0].data.length} days`, "Sales of 2 days"],
+      ]) {
+        const got = read(titled(text));
+        check(`a title given by a function is read as drawn: ${name}`, same(got, read(titled(string))) && got.short.includes(string) && !describe(titled(text)).supported, show(got));
+      }
+      for (const [name, text] of [["a list", () => ["Sales", "by day"]], ["a number", () => 2024], ["nothing", () => undefined]]) {
+        const got = read(titled(text));
+        check(`a title function returning ${name} is still refused`, !got.supported && got.reason === "invalid-config", show(got));
+      }
+    }
     return results;
   };
 })();
