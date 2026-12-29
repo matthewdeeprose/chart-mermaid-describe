@@ -1411,6 +1411,69 @@
       check("a two-line title altered after drawing is refused", explained.verdict.reason === "drawn-differs", reading(explained));
       altered.destroy();
     }
+    // A window on a number category scale: the chart says which categories the picture shows, unless it shows no series.
+    {
+      const line = (label, extra = {}) => ({ label, data: [10, 20, 30], borderColor: "#005c84", backgroundColor: "#005c84", ...extra });
+      const windowed = (datasets) => ({ type: "line", data: { labels: ["2019", "2020", "2021"], datasets }, options: { scales: { x: { type: "linear", min: 2020 } } } });
+      const two = [line("North"), line("South", { borderColor: "#c65300", backgroundColor: "#c65300" })];
+      const says = (name, config, off, wanted) => {
+        const chart = draw(config);
+        off.forEach((index) => chart.hide(index));
+        const got = describeChart(chart);
+        const texts = got.supported ? [got.detailed, ...(got.dataOnly ? [got.dataOnly.detailed] : [])] : [];
+        check(name, texts.length > 0 && texts.every((t) => t.includes("The picture shows only") === wanted), show(got));
+        chart.destroy();
+      };
+      says("a window with every series showing is told", windowed(two), [], true);
+      says("a window with one of two series switched off is told", windowed(two), [1], true);
+      says("a window with both series switched off after drawing is not told", windowed(two), [0, 1], false);
+      says("a window with its only series switched off after drawing is not told", windowed([line("North")]), [0], false);
+      says("a window with every series hidden in the config is not told", windowed([line("North", { hidden: true })]), [], false);
+    }
+    // Bubble charts: read as the scatter chart of their points, with each bubble's size.
+    {
+      const bubble = (data, ds = {}, options = {}) => ({ type: "bubble", data: { datasets: [{ label: "S", data, backgroundColor: "#005c84", borderColor: "#005c84", ...ds }] }, options });
+      const sized = [{ x: 1, y: 1, r: 4 }, { x: 2, y: 5, r: 8 }, { x: 3, y: 2, r: 12 }];
+      for (const [name, config] of [["typed r", bubble(sized)], ["_rRaw", bubble(sized.map((p, i) => ({ ...p, _rRaw: i + 1 })))], ["with showLine", bubble(sized, { showLine: true })], ["with a radius setting", bubble(sized, { radius: 30, pointRadius: 30 })]]) {
+        const twin = describe(copy(config));
+        const chart = draw(config);
+        const got = describeChart(chart);
+        check(`a bubble chart drawn is described as its config is: ${name}`, got.supported === true && twin.supported === true && TIERS.every((tier) => got[tier] === twin[tier]) && got.warnings.length === 0, `${show(got)} | ${explainChart(chart).differences.join("; ")}`);
+        chart.destroy();
+      }
+      const altered = draw(bubble(sized));
+      altered.config.data.datasets[0].data[1].r = 20;
+      const explained = explainChart(altered);
+      check("a bubble's radius altered after drawing is refused", explained.verdict.reason === "drawn-differs", reading(explained));
+      altered.destroy();
+      // Six spots of two bubbles each: over half the bubbles share a spot, and there are more spots than are listed.
+      const stacked = draw(bubble([1, 2, 3, 4, 5, 6].flatMap((n) => [{ x: n, y: n, r: 4 }, { x: n, y: n, r: 8 }])));
+      const many = describeChart(stacked);
+      check("many bubbles on top of each other are called bubbles", many.supported === true && many.detailed.includes("Many bubbles are drawn on top of each other."), show(many));
+      stacked.destroy();
+    }
+    // Polar area charts: read as their config is, and refused when the picture no longer shows what the words name.
+    {
+      const polar = (options = {}) => ({ type: "polarArea", data: { labels: ["Red", "Blue", "Green"], datasets: [{ data: [10, 40, 25], backgroundColor: ["#b3261e", "#005c84", "#2e6b34"] }] }, options });
+      for (const [name, config] of [["plain", polar()], ["with a title", polar({ plugins: { title: { display: true, text: "Sales" } } })], ["with no legend", polar({ plugins: { legend: { display: false } } })]]) {
+        const twin = describe(copy(config));
+        const chart = draw(config);
+        const got = describeChart(chart);
+        check(`a polar area chart drawn is described as its config is: ${name}`, got.supported === true && twin.supported === true && TIERS.every((tier) => got[tier] === twin[tier]) && got.warnings.length === 0, `${show(got)} | ${explainChart(chart).differences.join("; ")}`);
+        chart.destroy();
+      }
+      const largestOff = draw(polar());
+      largestOff.toggleDataVisibility(1);
+      largestOff.update();
+      const explained = explainChart(largestOff);
+      check("a polar area chart with its largest segment switched off is refused", explained.verdict.reason === "drawn-differs", reading(explained));
+      largestOff.destroy();
+      const datasetOff = draw(polar());
+      datasetOff.hide(0);
+      const off = explainChart(datasetOff);
+      check("a polar area chart with its dataset switched off is refused", off.verdict.reason === "hidden-series", reading(off));
+      datasetOff.destroy();
+    }
     return results;
   };
 })();

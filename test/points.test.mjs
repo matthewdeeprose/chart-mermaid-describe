@@ -97,7 +97,7 @@ test("points: a series of one point is never said to be joined by a line", () =>
 });
 
 test("points: a bubble chart and a scatter-typed dataset in a line chart are refused as before", () => {
-  const bubble = { type: "bubble", data: { datasets: [{ label: "B", data: [{ x: 1, y: 2, r: 3 }] }] } };
+  const bubble = { type: "bubble", data: { datasets: [{ label: "B", data: [{ x: 1, y: 2 }] }] } };
   assert.deepEqual(lib.chartjs.describe(bubble), { supported: false, reason: "unsupported-type-bubble" });
   const mixed = { type: "line", data: { labels: ["a"], datasets: [{ label: "S", type: "scatter", data: [1] }] } };
   assert.deepEqual(lib.chartjs.describe(mixed), { supported: false, reason: "unsupported-series-type" });

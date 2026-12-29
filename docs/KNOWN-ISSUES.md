@@ -113,13 +113,25 @@ These depend on how the scales are set.
 
 **Why it stays.** Text names on a number scale are a mistake in the chart's own settings, and the chart shows it. A refusal needs a check on the scale's type for every bar and line chart. We have not added it.
 
-#### A window on a linear or logarithmic index scale still describes every category
+#### A window on a linear or logarithmic index scale is often not mentioned
 
-**What you see.** Years and other numbers written as text can sit on a linear or logarithmic index scale. You can set `min` or `max` on that scale. Chart.js then shows only the categories inside the window. The library describes every category, and works the lowest value and the change over time from all of them. A window on a category scale that leaves a category out is refused.
+**What you see.** Years and other numbers written as text can sit on a linear or logarithmic index scale, and a `min` or `max` there hides some of them. The library describes every category, and works the lowest value and the change over time from all of them. A line or area chart with a `linear` scale also says which categories the picture shows. No other chart does. It is left out where:
 
-**Example.** A line chart has `labels: ["2019", "2020", "2021", "2022", "2023"]`, one dataset of `[10, 20, 30, 40, 50]` and `options: { scales: { x: { type: "linear", min: 2021 } } }`. The library reads "A line chart showing "S" over five years. The "S" series shows a consistently increasing trend, ranging from 10 to 50." The detailed text adds "from "2019" to "2023"", "reaches its lowest point at 10 ("2019")" and "Overall increase of 400.0% from start to end." Chart.js 4.5.1 shows the window 2021 to 2023, with the 2019 and 2020 points outside the drawn area. The same window on a category scale, `options: { scales: { x: { min: 2, max: 4 } } }`, is refused with the reason `invalid-config`.
+- the chart has a bar dataset, or the scale sets `offset` or `grace`;
+- the scale is logarithmic, or the window is set on `options.scale`;
+- no category is inside the window, or the categories inside it are not one unbroken run;
+- an end is set exactly on the only category shown, or `min` equals `max`;
+- a hidden category is closer to the window than one twentieth of its width. With categories one apart, a window wider than about 20 is never mentioned;
+- a point's radius and border together reach more than 12 pixels;
+- a dataset has no value at some category, has a value of 0 or less on a logarithmic value scale, or is moved to another index scale;
+- one end is unset and the scale sets `suggestedMin` or `suggestedMax` for it, `beginAtZero`, or `ticks.stepSize`, `count`, `maxTicksLimit` or `precision`;
+- by `describeChart`, every series is switched off.
 
-**Why it stays.** A refusal needs a check for a window on every index scale. Today the library checks only the category scale. We have not added it.
+**Where it can be wrong.** The library checks the paragraph against charts drawn at 800 by 400 and at 320 by 200 pixels. On a smaller chart, part of a point outside the window can show at the edge.
+
+**Example.** A bar chart has `labels: ["2019", "2020", "2021", "2022", "2023"]`, one dataset of `[10, 20, 30, 40, 50]` and `options: { scales: { x: { type: "linear", min: 2021 } } }`. Chart.js 4.5.1 shows 2021 to 2023. The library describes all five years and does not mention the window. `describeChart` warns "The picture cuts off part of "S" at the edge of the plot."
+
+**Why it stays.** Chart.js pads the scale of a bar chart and draws a category just outside the window. How far it pads depends on the size of the chart, which a config does not hold.
 
 #### A `timeseries` chart is described only when its dates are in order
 
@@ -287,11 +299,35 @@ In the examples, `describe(config)` reads the config, and `describeChart(chart)`
 
 **Why it stays.** A gradient's colours cannot be read back, so the library judges it from the picture, and that check looks at a whole series. It never calls a plainly drawn series hidden because of its gradient.
 
+### Polar area charts
+
+#### Some polar area charts are not described
+
+**What you see.** Both calls refuse a polar area chart with two or more datasets, a reversed `r` scale, a value outside the scale's `min` or `max`, a negative or missing value, a set `angle`, or only one category.
+
+**Example.** `{ type: "polarArea", data: { labels: ["A", "B"], datasets: [{ data: [1, 2] }, { data: [2, 1] }] } }` is refused with `multi-dataset-pie`.
+
+**Why it stays.** The description says that every segment has the same angle and that a segment reaches further when its value is larger. In these charts that is not so, or there is nothing to compare, or one dataset can hide another.
+
 ### Scatter charts
 
 #### Some `type: "line"` series on a scatter chart are still refused
 
 A line series on a scatter chart is described when it draws the same picture as a scatter series with showLine: true. It is refused when it is listed first and you set no x scale, when its line is switched off, or when you set options for one series type only (options.datasets.line or options.datasets.scatter). describe(config) gives the reason unsupported-series-type; describeChart(chart) can give drawn-differs instead.
+
+### Bubble charts
+
+#### Some bubble charts are still refused
+
+A bubble chart is refused, with the reason unsupported-type-bubble, when a bubble has no size, a size of 0 or below, or a size set by a function. It is also refused when only some bubbles carry a `_rRaw` size, when the drawn radii do not follow the `_rRaw` sizes, or when a series has another type.
+
+#### A bubble hidden under another is not reported
+
+A bubble wholly under a later one can leave no mark on the picture, and no warning says so. The data table still lists it. In a test of 304 random bubble charts, 22 charts had at least one such bubble.
+
+#### The shape of the marks is not told
+
+A bubble chart that draws its marks as squares or another shape is still described with the word "bubbles".
 
 ## Known issues in the Mermaid descriptions
 

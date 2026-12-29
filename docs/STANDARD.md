@@ -25,7 +25,7 @@ The library does not check how long a short description is. The builders keep it
 
 ## Pie charts
 
-The pie rules live in `charts-pie.js`. The builder is `buildPieModel`. It also serves doughnut and polar-area charts.
+The pie rules live in `charts-pie.js`. The builder is `buildPieModel`. It also serves doughnut charts.
 
 **The short description.** It opens "A pie chart", or "A doughnut chart" when the caller passes `{ chartWord: "doughnut" }` (`chartWordFrom`), adds the title if there is one, and says how many categories there are. The Chart.js reader picks the word from the picture, not the config's type (`chartWordOf` in `chartjs-proportion.js`): a ring is a doughnut and a whole disc is a pie, so a pie with a `cutout` of "50%" reads "A doughnut chart" and a doughnut with a `cutout` of 0 reads "A pie chart". A cutout in pixels, above 0 and below 5%, above 95%, or of 100% or more, is refused (`unsupported-type-doughnut`), and so is a ring thinner than 5% of the radius. The cutout is read from the dataset, its own `datasets.<type>` entry, `options.datasets.<type>` and `options`, once, and a getter is never run. An option that hides, cuts, moves or closes a segment does not in itself refuse the chart (`pieOptionsFor`). A `rotation`, `spacing`, `offset` or `borderWidth`, a `radius` of 10% or more and a `layout.padding` of 0 or more are described. Where the picture then loses something (a `weight` of 0, a `circular` of `false`, a `clip` that cuts into the pie, a fill under 0.05 opacity), the chart is still described, with a warning (see "When the picture hides something"). A value the words cannot trust is still refused (`unsupported-pie-option`), for example a `radius` under 10%, a `rotation` beyond a million degrees, or a negative `spacing` or `layout.padding`. The README lists the values the words accept. The chart word is the only difference; "This doughnut chart" opens Chart Construction in the same way. Then it adds one sentence that names the largest segment. `largestSentence` writes that sentence. The detailed description reuses the same function, so the two cannot disagree.
 
@@ -53,6 +53,10 @@ The pie rules live in `charts-pie.js`. The builder is `buildPieModel`. It also s
 **No segments.** The Key Insights list holds only the total. The Construction section describes the layout of a pie chart in general.
 
 **Noise in the total.** Decimal sums carry tiny errors. `cleanTotal` keeps twelve significant digits, so a total of 0.3 does not print as 0.30000000000000004.
+
+## Polar area charts
+
+The builder is `buildPolarModel` in `charts-pie.js`. The segments stay in the chart's own order. The short description names the chart, its title and the number of categories, then the largest value and the smallest, naming every category that ties: "A polar area chart with five categories. "Orange" has the largest value, 40. "Red" has the smallest, 10." When every value is equal it says "Every category has the same value, 20." Values are written as given. The detailed description has Chart Construction, Key Insights and a Data Table. Chart Construction says "Every segment has the same angle. A segment reaches further from the centre when its value is larger." It states no total, share or ranking of segments, because a polar area chart draws none. Names are joined with no comma before "and".
 
 ## Radar charts
 
@@ -106,6 +110,8 @@ A chart with one label says nothing. A series with no name, or a name that anoth
 **Mismatched series.** When the series have different numbers of values, the takeaway says so instead of comparing averages. `buildTakeawayRuns` does this. A series that disagrees with the number of labels the author declared gets its own sentence in the Construction section (`mismatchedSeries` finds them).
 
 **A reversed category axis.** A bar or line chart read from a Chart.js config whose index scale has `reverse: true` adds one paragraph to Chart Construction, after the axis paragraph: `The x-axis is reversed.` It says "x-axis" on a horizontal chart too, as the sentences before it do. Everything else follows the order of the data. It is left out where reversing does not turn the drawn order against the data's: a horizontal chart with a number scale, and an upright number scale whose names are not numbers that rise. A reversed value axis alone adds nothing.
+
+**A window on a number category scale.** A line or area chart read from a Chart.js config whose index scale is `linear` and has a `min` or `max` that hides categories adds one paragraph to Chart Construction, straight after the opening paragraph: `The picture shows only "2021" to "2023". The figures here cover every year, from "2019" to "2023".` One category shown is named once: `The picture shows only "2023".` The noun is the one the axis takes, `year` or `category`. Everything else, the short description and the data table included, covers every category. The paragraph is left out wherever the picture may show another set of categories than the two sentences name (`docs/KNOWN-ISSUES.md` lists where), and `describeChart` leaves it out when no series shows.
 
 **The noun for the labels.** `axisNoun` chooses it. The author's x-axis title is never changed, and it is never used as a noun. With no title, the describer names the kind of label it detects ("six months"), or says "categories". With a title, the describer says "categories", unless the title contains a word that starts with the detected noun. "Month", "Monthly figures" and "Academic year" all do, so they read "six months" and "three years". "Team member" over April, May and June does not, so it reads "three categories".
 
@@ -174,6 +180,8 @@ The scatter rules live in `charts-points.js`. The builder is `buildPointsModel`.
 3. Data Table: every point, numbered from 1 across the whole chart (`buildTableModel`).
 
 **No relationship is claimed.** No sentence says how the x and y values relate. `buildPointsModel` holds to this.
+
+**Bubble charts.** A bubble chart is described as the scatter chart of its points, with "bubble" for "scatter" and "bubbles" for "points". After the opening paragraph one paragraph says what the size means: "The size of each bubble shows a third value, which the chart does not name. A bigger bubble means a bigger value." Key Facts names the largest and the smallest bubble after the ranges, or how many share that size. Each series line gives its range of sizes, and the data table ends with a "Bubble size" column. The size is the point's `_rRaw` where every point has one, and its `r` where none has.
 
 **Names.** A series with no name is "unlabelled series 2", with its number. Two series with one name each get their number. An axis with no title is said to have none. This is `prepare` and `axisItem`.
 

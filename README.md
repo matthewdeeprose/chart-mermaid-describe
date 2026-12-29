@@ -8,7 +8,7 @@ To see it work, open [examples/demo.html](examples/demo.html) in a browser. It h
 
 For Chart.js:
 
-- Pass a bar, line, pie, doughnut, radar or scatter config to one call, `ChartDescribeChartJs.describe(config)`.
+- Pass a bar, line, pie, doughnut, polar area, radar, scatter or bubble config to one call, `ChartDescribeChartJs.describe(config)`.
 - You get the words back. See [Describe a Chart.js chart](#describe-a-chartjs-chart).
 
 For Mermaid:
@@ -16,20 +16,20 @@ For Mermaid:
 - Draw the diagram, then pass it to one call, `MermaidAccessibility.getDiagramDescriptions`.
 - It describes 28 kinds: 25 diagram types and three charts (pie, radar and xychart). See [Mermaid diagrams](#mermaid-diagrams).
 
-With no Chart.js and no Mermaid, pass your own data to one of the four chart builders. They cover bar and line charts (together called xychart), pie charts, radar charts, and scatter charts.
+With no Chart.js and no Mermaid, pass your own data to one of the four chart builders. They cover bar and line charts (together called xychart), pie charts, radar charts, and scatter and bubble charts.
 
 ## What to know first
 
 - The same chart always gets the same words.
 - It does not use AI, and it sends nothing over the network.
 - The library has no build step. The chart files need nothing else. The Mermaid modules need Mermaid on the page, because they read the diagram Mermaid has drawn.
-- **Status.** Version 0.1. The wording is settled enough to test against. For the four chart kinds, the tests pin it. For the Mermaid diagram types, 1,540 reference pairs record it, and `npm test` does not run them. Expect it to change as more people read the descriptions. Tell us what helps by opening an issue at [github.com/matthewdeeprose/chart-mermaid-describe/issues](https://github.com/matthewdeeprose/chart-mermaid-describe/issues).
+- **Status.** Version 0.1. The wording is settled enough to test against. For the five chart kinds, the tests pin it. For the Mermaid diagram types, 1,540 reference pairs record it, and `npm test` does not run them. Expect it to change as more people read the descriptions. Tell us what helps by opening an issue at [github.com/matthewdeeprose/chart-mermaid-describe/issues](https://github.com/matthewdeeprose/chart-mermaid-describe/issues).
 
-Read [docs/STANDARD.md](docs/STANDARD.md) to see the wording rules for the four chart kinds (pie, radar, bar and line, and scatter) and the sentences added when a picture hides something. A Mermaid pie, radar or xychart follows the same rules. The 25 Mermaid diagram types have no page like it yet. Their known limits are in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
+Read [docs/STANDARD.md](docs/STANDARD.md) to see the wording rules for the five chart kinds (pie, polar area, radar, bar and line, and scatter) and the sentences added when a picture hides something. A Mermaid pie, radar or xychart follows the same rules. The 25 Mermaid diagram types have no page like it yet. Their known limits are in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
 
 ## What it does not do
 
-- From Chart.js, it describes bar, line, pie, doughnut, radar and scatter charts. It refuses every other Chart.js type, and some charts of those types too, such as stacked charts that mix bars and lines. See [When the Chart.js call says no](#when-the-chartjs-call-says-no).
+- From Chart.js, it describes bar, line, pie, doughnut, polar area, radar, scatter and bubble charts. It refuses every other Chart.js type, and some charts of those types too, such as stacked charts that mix bars and lines. See [When the Chart.js call says no](#when-the-chartjs-call-says-no).
 - For a Chart.js radar chart, it names the scale's ends only where the config sets them, and never the number of rings. Chart.js works those out when it draws the chart, and the library reads the config alone.
 - From Mermaid, it describes 28 kinds: 25 diagram types and three charts. When it has no module for a Mermaid type, it writes no description and says so.
 - It writes in English. It has no setting for another language.
@@ -83,7 +83,7 @@ For charts, load these files with script tags, in this order:
 <script src="src/chartjs-drawn.js"></script>
 ```
 
-Each file adds one object to `window`, such as `window.ChartDescribeCharts`. The last four files are optional. `chartjs.js` reads a Chart.js config for you, and it supports bar, line, pie, doughnut, radar and scatter charts. `chartjs-drawn.js` describes a chart your page has drawn. `chartjs-drawn-pixels.js` is the part of it that redraws the chart to check what can be seen, and `chartjs-drawn-keys.js` the part that checks its titles and legend (a page that loads `chartjs-drawn.js` needs all three, in this order). A page that describes no scatter chart can leave out `charts-points.js` and `chartjs-points.js`.
+Each file adds one object to `window`, such as `window.ChartDescribeCharts`. The last four files are optional. `chartjs.js` reads a Chart.js config for you, and it supports bar, line, pie, doughnut, polar area, radar, scatter and bubble charts. `chartjs-drawn.js` describes a chart your page has drawn. `chartjs-drawn-pixels.js` is the part of it that redraws the chart to check what can be seen, and `chartjs-drawn-keys.js` the part that checks its titles and legend (a page that loads `chartjs-drawn.js` needs all three, in this order). A page that describes no scatter or bubble chart can leave out `charts-points.js` and `chartjs-points.js`.
 
 Mermaid diagrams need more files: Mermaid itself, the 7 files of the Mermaid engine, the chart files, and the type modules. [test/mermaid/standalone.html](test/mermaid/standalone.html) lists them in order.
 
@@ -170,6 +170,8 @@ One hidden mark does not hide a series. Where some bars, or some points of a ser
 
 A series whose filled area a reader can see is shown whatever its line and points do, and a scatter series whose joined line or filled area shows is shown whatever its points do, so a line of best fit with no dots is shown.
 
+A polar area chart can get `segment-not-seen`, `same-colour`, `segments-straight` and `item-switched-off`, as a pie does. A segment whose coloured outline shows gets no `segment-not-seen`, and a value of 0 gets none.
+
 `describeChart` adds what the picture itself shows. It tells a series only when not one of its marks shows at least a quarter of the pixels that mark moves drawn alone, and fewer than the 3.7 pixel floor of its pixels, filled area included, stand clear of the edge of every series drawn over it. Where `describe(config)` says a series lies under something, `describeChart` drops that warning only where the pixels of the series clear of the edges over it are at least that floor and also at least a tenth of what its line and points draw on their own. So a scrap of a few pixels at the corner of an axis does not show a series. A bar series whose every bar is under one pixel long because of its value (a series of zeros) gets no warning: a bar chart shows 0 by drawing no bar.
 
 Where the config cannot say what the picture draws (a colour or a size given by a function, a colour the library cannot read such as `hwb()` or `lab()`, a point radius or line width over 20 pixels on a bar or line chart, a `segment` style on a line), the chart is described with no warning, because nothing is known about the picture. `describeChart` can see more: it reads a colour such as `oklch()`, `color-mix()` or `currentColor` from a canvas, and judges a colour string no canvas reads from the pixels drawn. `describeChart(chart)` starts its list from `describe(config)`'s warnings and adds the picture's own after them, and a series or segment named by both is told once.
@@ -179,6 +181,8 @@ The call never throws. See [Safe output](#safe-output) before you put any of the
 Call `describe(config)` before `new Chart(canvas, config)`, or on a copy of the config. Chart.js writes its own settings into the config it is given, such as a tick `callback` on every axis, and `describe(config)` then reads them as yours: a chart with an axis `min` or `max` is refused, and a few configs are described as a picture Chart.js did not draw. Once the page has drawn the chart, use `describeChart(chart)` (below), which takes Chart.js's own settings out again.
 
 The words describe the chart's own settings. The page's colour, Chart.js defaults set for the whole page and plugins are outside what the library reads, and it assumes that a plugin does not hide or change the chart's marks.
+
+A polar area chart is described in its own words. Every segment has the same angle, and a segment reaches further from the centre when its value is larger. So the words give the largest and smallest values and a table of every value, with no total and no share. The chart needs one dataset, two or more categories and no value below 0. It must also pass the checks a pie passes, so it can be refused with `multi-dataset-pie`, `hidden-series`, `invalid-config`, `unsupported-pie-option` and the pie's other reasons. `describeChart` refuses it with `drawn-differs` when a reader has switched off the segment with the largest or smallest value.
 
 ### Describe a chart your page has drawn
 
@@ -259,8 +263,9 @@ These are the reasons:
 - `no-data`: the chart has no series, or a series with no values.
 - `unsupported-type-doughnut`: a pie or doughnut sets a `cutout` whose picture the words cannot know: a size in pixels (how big a hole that is depends on the canvas), a percentage above 0 and below 5 (a dot of a hole, which looks like a pie), a percentage above 95 (the ring is too thin to hold a segment colour, and from 99% Chart.js fills no segment), a ring thinner than 5% of the chart's radius once `radius` is taken into account, a value that is not a number or a percentage, or a `cutout` set by a getter or setter. A percentage from 5 to 95 is a doughnut, and 0 or below is a pie.
 - `unsupported-pie-option`: a pie or doughnut sets an option the words cannot trust. The values the words accept are `rotation` from -1,000,000 to 1,000,000 degrees; `radius` as a percentage from 10% to 100%; and a `layout.padding` of 0 or more (its upper limit is the one every chart has, below); the options `weight`, `spacing`, `offset`, `borderWidth`, `circular` and `clip` are accepted too, and an out-of-range value of one of them that only changes what the picture shows (a `weight` of 0 or below, null or text; a `spacing` or `offset` over 20 pixels, or a `borderWidth` over 4, alone or in a list; a `circular` of `false`; a `clip` with a negative edge or one over 1e38) is described, with a warning for a `weight` that draws nothing, a `circular` of `false` and a `clip` over 1e38, and with none for the rest (see above). Any other value of those six, including a negative number, text where a number goes and `NaN`, is refused. A ring whose `backgroundColor` is under 0.05 opacity is not refused: it is described with a warning (see above). Every place Chart.js reads the option is checked for a value the words cannot trust, not only the one that wins, and an option set by a getter or setter is refused without running it; a warning is made only from the value that wins in Chart.js's order. `describeChart` applies the same limits to the values Chart.js resolved, a page-wide default included.
-- `unsupported-type-polarArea`, `unsupported-type-bubble`: the chart is that type.
-- `unsupported-type`: the chart is any other type that is not bar, line, pie, doughnut, radar or scatter.
+- `unsupported-type-polarArea`: a polar area chart the words cannot describe. It has fewer than two categories, has a missing value or a value below 0, sets an `angle` for its segments, or has an `r` scale that is reversed, is not linear, or has a `min` or `max` that leaves a value outside it.
+- `unsupported-type-bubble`: a bubble chart whose bubble sizes cannot all be told, or with a series of another type. Each bubble needs an `r` that is a number above 0.
+- `unsupported-type`: the chart is any other type that is not bar, line, pie, doughnut, polar area, radar, scatter or bubble.
 - `unsupported-type-scatter`, `unsupported-type-radar`: in `REASONS` for pages that test for them, and never returned, because scatter and radar charts are described.
 - `unsupported-series-type`: a series has its own `type` that is not bar or line, or, in a pie or doughnut, not the chart's own type, or, in a radar, not radar, or, in a scatter chart, not scatter (except a `line` series that draws as a scatter series with `showLine: true`).
 - `multi-line-title`: the chart title is a list that is empty or holds something other than text, or an axis title of a scatter chart runs over more than one line. A chart title given as lines of text is read as the lines joined by a space.
@@ -294,7 +299,7 @@ These are the reasons:
 
 - a tick `callback` on the category axis of a bar or line chart, which can draw other names than the ones the words use. `describeChart` reads the names the chart drew instead: it allows one on a category axis whose names it can compare with the words, and returns `drawn-differs` where they differ.
 - a pie or doughnut whose values are all zero. Segments that all have one colour with no border between them are described, with a `same-colour` warning.
-- a pie or doughnut that sets any `scales`.
+- a pie or doughnut that sets any `scales`, or a polar area chart that sets a scale other than `r`.
 - a radar whose `z` on `grid` or `ticks` is a function or not a number. Grid lines or ring numbers drawn over the series (`z` above 0) are not refused.
 - a text size or colour the library cannot read (a title, a legend, tick text or an axis title), such as `hwb()`, `lab()`, `color()`, `calc()`, or a value from a function. A bar, line or pie colour it cannot read is not refused: the chart is described with no warning. (`describeChart` refuses a pie with a fill no canvas reads, as `drawn-differs`.)
 - an option that makes Chart.js throw, such as `layout: null` or a scale's `ticks: null`.
@@ -647,7 +652,7 @@ Other projects also help people who cannot see a chart. We know of these three, 
 - **Olli** builds a tree that a screen reader user can move through, from a chart specification. chart-mermaid-describe makes no interface. It writes words, and you place them in your own page.
 - **Apple's `AXChartDescriptor`** lets an app describe a chart to VoiceOver on Apple devices. chart-mermaid-describe works on the web and in Node, and it can write HTML and Markdown.
 
-chart-mermaid-describe covers four kinds of chart (bar and line, pie and doughnut, radar, and scatter), fewer than a general chart tool would. It also describes 25 types of Mermaid diagram, such as flowcharts, Gantt charts and sequence diagrams.
+chart-mermaid-describe covers four kinds of chart (bar and line, pie and doughnut, radar, and scatter and bubble), fewer than a general chart tool would. It also describes 25 types of Mermaid diagram, such as flowcharts, Gantt charts and sequence diagrams.
 
 ## Known issues
 
