@@ -6750,9 +6750,16 @@
     ],
     "expected": {
       "describe": {
-        "supported": false,
-        "reason": "multi-line-title"
-      }
+        "supported": true,
+        "short": "A scatter chart titled \"One Two\" with one point.",
+        "shortHTML": "A scatter chart titled &quot;One Two&quot; with one point.",
+        "detailed": "<h4>Chart Construction</h4>\n<p>A scatter chart titled \"One Two\" with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\".</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The point has the x value 1.</li>\n<li>The point has the y value 2.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table for: One Two</caption>\n<thead><tr><th scope=\"col\">Point</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>1</td><td>2</td></tr>\n</tbody>\n</table>"
+      },
+      "textShort": "A scatter chart titled \"One Two\" with one point.",
+      "textDetailed": "Chart Construction\n\nA scatter chart titled \"One Two\" with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\".\n\n• The horizontal x-axis has no title.\n• The vertical y-axis has no title.\n\nKey Facts\n\n• The point has the x value 1.\n• The point has the y value 2.\n\nData Table\n\nData table for: One Two\nPoint | X value | Y value\n1 | 1 | 2",
+      "markdownShort": "A scatter chart titled \"One Two\" with one point.",
+      "markdownDetailed": "#### Chart Construction\n\nA scatter chart titled \"One Two\" with one point. The point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has one series, \"Readings\".\n\n* The horizontal x-axis has no title.\n* The vertical y-axis has no title.\n\n#### Key Facts\n\n* The point has the x value 1.\n* The point has the y value 2.\n\n#### Data Table\n\n**Data table for: One Two**\n\n| Point | X value | Y value |\n| --- | --- | --- |\n| 1 | 1 | 2 |",
+      "modelErrors": []
     }
   },
   {

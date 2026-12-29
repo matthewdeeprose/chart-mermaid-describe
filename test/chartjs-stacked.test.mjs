@@ -91,8 +91,11 @@ test("stacked bars with a start or an end set on the category axis are refused a
       const index = { stacked: true, ...(type ? { type } : {}), ...window };
       const upright = two({ labels: named, scales: { x: index, y: { stacked: true } } });
       const sideways = two({ labels: named, scales: { x: { stacked: true }, y: index }, options: { indexAxis: "y" } });
-      assert.deepEqual(describe(upright), STACKED, `${type} ${JSON.stringify(window)}`);
-      assert.deepEqual(describe(sideways), STACKED, `horizontal ${type} ${JSON.stringify(window)}`);
+      // On a category scale of three names, `min: 0` and `max: 2020` (held to the last) leave every bar drawn.
+      const showsAll = type !== "linear" && (window.min === 0 || (window.max === 2020 && window.min === undefined));
+      const wanted = (options) => (showsAll ? describe(two(options)) : STACKED);
+      assert.deepEqual(describe(upright), wanted({ labels: named }), `${type} ${JSON.stringify(window)}`);
+      assert.deepEqual(describe(sideways), wanted({ labels: named, options: { indexAxis: "y" } }), `horizontal ${type} ${JSON.stringify(window)}`);
     }
   }
   // Chart.js takes a start or an end from options.scale where the axis sets none.

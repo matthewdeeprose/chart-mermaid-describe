@@ -112,11 +112,19 @@ These depend on how the scales are set.
 
 #### A window on a linear or logarithmic index scale still describes every category
 
-**What you see.** Years and other numbers written as text can sit on a linear or logarithmic index scale. You can set `min` or `max` on that scale. Chart.js then shows only the categories inside the window. The library describes every category, and works the lowest value and the change over time from all of them. The same window on a category scale is refused.
+**What you see.** Years and other numbers written as text can sit on a linear or logarithmic index scale. You can set `min` or `max` on that scale. Chart.js then shows only the categories inside the window. The library describes every category, and works the lowest value and the change over time from all of them. A window on a category scale that leaves a category out is refused.
 
 **Example.** A line chart has `labels: ["2019", "2020", "2021", "2022", "2023"]`, one dataset of `[10, 20, 30, 40, 50]` and `options: { scales: { x: { type: "linear", min: 2021 } } }`. The library reads "A line chart showing "S" over five years. The "S" series shows a consistently increasing trend, ranging from 10 to 50." The detailed text adds "from "2019" to "2023"", "reaches its lowest point at 10 ("2019")" and "Overall increase of 400.0% from start to end." Chart.js 4.5.1 shows the window 2021 to 2023, with the 2019 and 2020 points outside the drawn area. The same window on a category scale, `options: { scales: { x: { min: 2, max: 4 } } }`, is refused with the reason `invalid-config`.
 
 **Why it stays.** A refusal needs a check for a window on every index scale. Today the library checks only the category scale. We have not added it.
+
+#### A `timeseries` chart is described only when its dates are in order
+
+**What you see.** Chart.js places the points of a `timeseries` axis by date, not in the order you write the labels. The library describes such a chart only when the dates rise in the order written and none is repeated. It then tells the dates as the labels are written. Otherwise it refuses the chart with the reason `time-scale`. It reads labels as dates when every one is an ISO date or date-time string, every one is a number, or every one is a `Date`. Numbers and `Date` objects that do rise are still refused, with the reason `non-string-label`. Other labels are read as category names, although a date adapter can draw them somewhere else.
+
+**Example.** A line chart has `labels: ["2026-03-01", "2026-01-01", "2026-05-01", "2026-02-01", "2026-04-01"]` and `options: { scales: { x: { type: "timeseries" } } }`. The library refuses it. A chart with labels `["Jan", "Feb", "Mar", "Apr"]` on the same axis is described, and Chart.js 4.5.1 with `chartjs-adapter-date-fns` 3.0.0 draws all four points at one place.
+
+**Why it stays.** The library has no date adapter, so it cannot tell how one would read other text.
 
 #### An `indexAxis` other than "x" or "y" is read as "x"
 
@@ -176,7 +184,7 @@ Only an array that has lost or replaced its `map` method triggers these. Ordinar
 
 #### A window set on `options.scale` still describes every category
 
-**What you see.** You can set `min` or `max` on `options.scale` (the singular spelling) of a bar or line chart. Chart.js then shows only the categories between them. The library describes every category. A window set on `options.scales.x` (the plural spelling) is refused instead.
+**What you see.** You can set `min` or `max` on `options.scale` (the singular spelling) of a bar or line chart. Chart.js then shows only the categories between them. The library describes every category. A window set on `options.scales.x` (the plural spelling) that leaves a category out is refused instead.
 
 **Example.** A bar chart has `labels: ["A", "B", "C", "D", "E"]`, one dataset of `[10, 20, 30, 40, 50]` and `options: { scale: { min: 1, max: 3 } }`. The library reads "The highest value, 50 at "E", is 67% above the average." Chart.js 4.5.1 shows the window 1 to 3, which is the categories B, C and D. The same window on the plural spelling, `options: { scales: { x: { min: 1, max: 3 } } }`, is refused with the reason `invalid-config`.
 

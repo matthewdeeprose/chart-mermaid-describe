@@ -195,12 +195,13 @@ test("a dataset whose data is a string, number or boolean is refused as invalid-
   assert.equal(reason(simpleBar({ A: 1, B: 2, C: 3 })), "object-data");
 });
 
-test("a title written with a line break is refused as an array title is", () => {
-  const MULTI_LINE = { supported: false, reason: "multi-line-title" };
-  assert.deepEqual(lib.chartjs.describe(simplePie(titled("Line one\nLine two", true))), MULTI_LINE);
-  assert.deepEqual(lib.chartjs.describe(simplePie(titled("Line one\r\nLine two", true))), MULTI_LINE);
-  assert.deepEqual(lib.chartjs.describe(simpleBar([1, 2, 3], ["A", "B", "C"], titled("Line one\nLine two", true))), MULTI_LINE);
-  assert.deepEqual(lib.chartjs.describe(simplePie(titled(["Line one", "Line two"], true))), MULTI_LINE);
+test("a title written with a line break is read as an array title is, as its lines joined by a space", () => {
+  const joined = lib.chartjs.describe(simplePie(titled("Line one Line two", true)));
+  assert.equal(joined.supported, true);
+  assert.deepEqual(lib.chartjs.describe(simplePie(titled("Line one\nLine two", true))), joined);
+  assert.deepEqual(lib.chartjs.describe(simplePie(titled("Line one\r\nLine two", true))), joined);
+  assert.deepEqual(lib.chartjs.describe(simpleBar([1, 2, 3], ["A", "B", "C"], titled("Line one\nLine two", true))), lib.chartjs.describe(simpleBar([1, 2, 3], ["A", "B", "C"], titled("Line one Line two", true))));
+  assert.deepEqual(lib.chartjs.describe(simplePie(titled(["Line one", "Line two"], true))), joined);
   assert.equal(lib.chartjs.describe(simplePie(titled("One line", true))).supported, true);
 });
 
@@ -912,13 +913,14 @@ test("a dataset's indexAxis on a pie changes nothing, since a pie has no index a
 
 test("a window on the category index scale is refused as invalid-config, whichever bound is set and however it is written", () => {
   const REFUSED = { supported: false, reason: "invalid-config" };
-  const windows = { "min and max": { min: 1, max: 3 }, "min only": { min: 2 }, "max only": { max: 2 }, "a name": { min: "B" }, "min 0": { min: 0 }, "a typed scale": { type: "category", min: 1, max: 3 } };
+  const windows = { "min and max": { min: 1, max: 3 }, "min only": { min: 2 }, "max only": { max: 2 }, "a name": { min: "B" }, "a typed scale": { type: "category", min: 1, max: 3 } };
   for (const type of ["bar", "line"]) {
     for (const [name, window] of Object.entries(windows)) {
       assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, scales: { x: window } })), REFUSED, type + ", " + name);
       assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, options: { indexAxis: "y" }, scales: { y: window } })), REFUSED, type + " horizontal, " + name);
     }
     const plain = r19Describe(r19Chart(type, { labels: R19_AE }));
+    assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, scales: { x: { min: 0 } } })), plain, type + ", a window that shows every category is no window");
     for (const unset of [null, undefined]) {
       assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, scales: { x: { min: unset, max: unset } } })), plain, type + ", a bound that is " + JSON.stringify(unset) + " is no window");
     }

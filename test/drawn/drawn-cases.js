@@ -1392,6 +1392,25 @@
         check(`a title function returning ${name} is still refused`, !got.supported && got.reason === "invalid-config", show(got));
       }
     }
+    // Titles drawn on several lines: the words join them, and the drawn title is compared joined too.
+    {
+      const titled = (type, text) => ({ type, data: { labels: ["A", "B", "C"], datasets: [{ label: "Visits", data: [5, 3, 9], backgroundColor: ["#005c84", "#c1d100", "#d5007f"] }] }, options: { plugins: { title: { display: true, text } } } });
+      for (const type of ["bar", "pie", "doughnut"]) {
+        for (const [name, text] of [["a list", ["Visits", "by month"]], ["a line break", "Visits\nby month"]]) {
+          const twin = draw(titled(type, "Visits by month"));
+          const lined = draw(titled(type, text));
+          const got = describeChart(lined);
+          check(`a ${type} title given as ${name} is described as the one-line title is`, got.supported === true && same(got, describeChart(twin)), `${show(got)} | ${explainChart(lined).differences.join("; ")}`);
+          twin.destroy();
+          lined.destroy();
+        }
+      }
+      const altered = draw(titled("bar", ["Visits", "by month"]));
+      altered.config.options.plugins.title.text = ["Visits", "by week"];
+      const explained = explainChart(altered);
+      check("a two-line title altered after drawing is refused", explained.verdict.reason === "drawn-differs", reading(explained));
+      altered.destroy();
+    }
     return results;
   };
 })();

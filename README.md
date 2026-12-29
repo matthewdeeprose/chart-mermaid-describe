@@ -263,12 +263,12 @@ These are the reasons:
 - `unsupported-type`: the chart is any other type that is not bar, line, pie, doughnut, radar or scatter.
 - `unsupported-type-scatter`, `unsupported-type-radar`: in `REASONS` for pages that test for them, and never returned, because scatter and radar charts are described.
 - `unsupported-series-type`: a series has its own `type` that is not bar or line, or, in a pie or doughnut, not the chart's own type, or, in a radar, not radar, or, in a scatter chart, not scatter (except a `line` series that draws as a scatter series with `showLine: true`).
-- `multi-line-title`: the title runs over more than one line.
+- `multi-line-title`: the chart title is a list that is empty or holds something other than text, or an axis title of a scatter chart runs over more than one line. A chart title given as lines of text is read as the lines joined by a space.
 - `hidden-series`: a series is hidden (`hidden: true`, or any other value Chart.js reads as true, such as `1` or `"yes"`).
 - `stacked`: the bars or lines are stacked. Four kinds of stacked chart are described. A bar or line chart with one series is described as if it were not stacked. Bars of two or more series, stacked on both axes, are described as stacked, with the highest and lowest total, when every value is 0 or more, no value is missing, no dataset sets `stack`, there is one value axis, the value axis is not logarithmic and does not start above 0 (it sets no `min` above 0, and does not turn `beginAtZero` off without a `min` or `suggestedMin` of 0 or less), and the category axis sets no `min` or `max`. Lines of two or more series, stacked on the value axis, are described as stacked lines where no series is filled, and as stacked areas where every series is filled (`fill` is `true`, `"origin"`, `"start"`, `"stack"`, or `"-1"` where the dataset before is the series below), with the highest and lowest total. The same conditions on values, datasets and axes apply, except that the value axis may start above 0. Also, the chart is not horizontal, no series sets `stepped` or `spanGaps` or turns `showLine` off, and an area chart has no reversed value axis, keeps the filler plugin's own `drawTime` and fills each area in a colour that can be seen.
 - `named-stack-groups`: a dataset sets `stack`.
 - `multiple-value-axes`: the chart has more than one value axis.
-- `time-scale`: the category axis is a time axis.
+- `time-scale`: the category axis is a time axis, or a `timeseries` axis whose dates are out of order or repeated.
 - `point-data`: the data of a bar or line chart is a list of points, such as `{ x, y }`.
 - `range-data`: the data is a list of `[low, high]` pairs, as in floating bars.
 - `object-data`: the data is an object of named values, not a list.
@@ -280,7 +280,7 @@ These are the reasons:
 - `pie-length-mismatch`: a pie has a different number of names and values.
 - `partial-circle`: a pie or doughnut does not draw a whole circle (`circumference` is not 360). Chart.js reads `circumference` from the dataset, from the dataset's own `datasets.<type>` entry, from `options.datasets.<type>` and from `options`, and the first that is set decides. `null` is a value that draws no arc, so it is refused too.
 - `non-finite-total`: the values add up to more than a number can hold.
-- `invalid-config`: the config is malformed, or it sets something that would make the words differ from the picture, such as a window on the category scale, `parsing: false` on a bar or line chart with plain numbers, `options.plugins: null`, a radar value outside the scale's `min` or `max`. A radar series that is not drawn, and radar axis names that are not drawn, are described with a warning.
+- `invalid-config`: the config is malformed, or it sets something that would make the words differ from the picture, such as a window on the category scale that leaves a category out, `parsing: false` on a bar or line chart with plain numbers, `options.plugins: null`, a radar value outside the scale's `min` or `max`. A radar series that is not drawn, and radar axis names that are not drawn, are described with a warning.
 - `builder-error`: the config passed the checks, but writing the words failed. A radar also gets this reason on a page that has not loaded `chartjs-radial.js`, and `describeChart` gets it on a page that has not loaded `chartjs-drawn.js`.
 
 `describeChart(chart)` gives every reason above, and four more of its own:

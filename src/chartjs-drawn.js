@@ -1776,7 +1776,8 @@
     const overrides = { title: false, domainTitle: false, valueTitle: false, legendNames: false, xTitle: false, yTitle: false };
     const title = drawnTitle(chart);
     if (claims.title !== null) {
-      if (title.text !== undefined && String(title.text) !== claims.title) differences.push(difference("the title drawn is not the title the words name"));
+      // A title drawn on several lines is compared joined, as the words join it.
+      if (title.text !== undefined && String(frontCore().oneLineTitle(title.text)) !== claims.title) differences.push(difference("the title drawn is not the title the words name"));
       else if (!title.shown) differences.push(difference("the title the words name is drawn where it cannot be read", "title-not-seen", { title: "chart" }));
     }
     // An axis title: another text than the words' refuses; none seen is kept and warned of. A scatter's words say an axis with none "has no title", so

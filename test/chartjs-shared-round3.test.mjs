@@ -211,8 +211,11 @@ test("a chart title at the floors is used, and options.color does not hide it", 
   assert.equal(describe(one("bar", { color: CLEAR, plugins: { title: { display: true, text: "Takings" } } })).short, 'A bar chart titled "Takings" for three days. Values range from 3 to 5 with an average of 4.');
 });
 
-test("a title that is a list is still refused when it is drawn, and is not when it is not", () => {
-  assert.deepEqual(describe(one("bar", { plugins: { title: { display: true, text: ["a", "b"] } } })), { supported: false, reason: "multi-line-title" });
+test("a title that is a list is read joined when it is drawn, and is not read when it is not", () => {
+  assert.deepEqual(describe(one("bar", { plugins: { title: { display: true, text: ["a", "b"] } } })), describe(one("bar", { plugins: { title: { display: true, text: "a b" } } })));
+  for (const text of [[], ["a", 2]]) {
+    assert.deepEqual(describe(one("bar", { plugins: { title: { display: true, text } } })), { supported: false, reason: "multi-line-title" }, JSON.stringify(text));
+  }
   assert.deepEqual(describe(one("bar", { plugins: { title: { display: true, text: ["a", "b"], color: CLEAR } } })), describe(one("bar")));
 });
 
