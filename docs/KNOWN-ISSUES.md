@@ -20,7 +20,7 @@ Three terms help:
 
 ### Cases an ordinary chart can meet
 
-Ordinary decimal values, a reversed index scale, two solid areas or a pie value of 0 are enough to meet these.
+Ordinary decimal values, two solid areas or a pie value of 0 are enough to meet these.
 
 #### Two curved solid areas with the back one hidden get no warning
 
@@ -45,14 +45,6 @@ Ordinary decimal values, a reversed index scale, two solid areas or a pie value 
 **Example.** `{ type: "pie", data: { labels: ["Bus", "Car", "Walk", "Bike"], datasets: [{ label: "Visits", data: [12, 0, 5, 3], backgroundColor: ["#005c84", "#c65300", "#2e7d32", "#6a1b9a"] }] } }`. `describeChart` says "The picture does not show the "Car" segment." The words give "Car: 0 (0.0%)".
 
 **Why it stays.** The sentence is true, because a value of 0 has no slice to draw. It may not be news to the reader. Leaving it out needs a separate rule for 0, and we have not added one.
-
-#### A reversed index scale is described in the order of the data
-
-**What you see.** You can set `reverse: true` on the index scale of a bar or line chart. Chart.js draws the categories in the other direction. The words follow the order of the data, which is true of the data.
-
-**Example.** A line chart has `labels: ["A", "B", "C", "D", "E"]`, one dataset of `[10, 20, 30, 40, 50]` and `options: { scales: { x: { reverse: true } } }`. The library reads "A line chart showing "S" over five categories. The "S" series shows a consistently increasing trend, ranging from 10 to 50." The detailed text says "from "A" to "E"". Chart.js 4.5.1 draws A at the right-hand end and E at the left-hand end.
-
-**Why it stays.** Nothing the description says is untrue. Saying which way the chart runs needs a check on `reverse` for every scale. We have not added it.
 
 #### An average that prints rounded beside a percentage worked from the exact average
 
@@ -101,6 +93,17 @@ These need values that differ only in the last digits, or whole numbers from 2^5
 ### Settings on the index scale and the value scale
 
 These depend on how the scales are set.
+
+#### Some charts whose categories run backwards are not told so
+
+**What you see.** A bar or line chart with `reverse: true` on its index scale says "The x-axis is reversed." It does not say so where:
+
+- `reverse` is written as anything but `true`, such as `"yes"`, `"false"` or `1`. Chart.js draws the chart backwards for all three.
+- a horizontal chart has a number scale (`type: "linear"`, for example) as its index scale. Chart.js draws that scale from the bottom up, so without `reverse` the first category is at the bottom and nothing says so. With `reverse: true` the first category is at the top, the usual place.
+- an upright chart has a number scale whose category names are not numbers that rise.
+- a dataset is moved to another index scale.
+
+**Why it stays.** Nothing the description says is untrue.
 
 #### Text category names on a linear or logarithmic index scale
 
