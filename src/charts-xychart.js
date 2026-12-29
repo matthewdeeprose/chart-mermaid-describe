@@ -3908,13 +3908,18 @@
           items.push(item([text(`Overall, the values go from ${formatAuthorValue(first)} at the start to ${formatAuthorValue(last)} at the end.`)]));
           return items;
         }
-        items.push(
-          item([
-            text(
-              `Overall ${percentChange > 0 ? "increase" : "decrease"} of ${exactPercentChange(first, last) ?? Math.abs(percentChange).toFixed(1)}% from start to end.`
-            ),
-          ])
-        );
+        // A reader told there is no clear trend is not then given a percentage, which reads as the rise or fall just denied.
+        // A series told as one turn is not told that, although its trend is NONE, so it keeps the percentage.
+        const toldNoTrend = lineTrend === TRENDS.NONE && !turnShape(present);
+        if (!toldNoTrend) {
+          items.push(
+            item([
+              text(
+                `Overall ${percentChange > 0 ? "increase" : "decrease"} of ${exactPercentChange(first, last) ?? Math.abs(percentChange).toFixed(1)}% from start to end.`
+              ),
+            ])
+          );
+        }
       }
     }
 
