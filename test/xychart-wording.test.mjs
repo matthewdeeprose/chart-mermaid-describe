@@ -145,10 +145,10 @@ test("turn: a step back of 14% of the range is not one hill, and the old wording
   assert.ok(result.lines.includes('• The "Visits" series is generally increasing with fluctuations, with values between 110 and 145.'));
 });
 
-test("turn: two humps keep the old wording", () => {
+test("turn: two humps are not one hill, and have no clear trend", () => {
   const result = describe(chart(band(null, MONTHS), [line("Visits", [110, 140, 115, 145, 112, 130])]));
-  assert.ok(result.short.includes("is generally increasing with fluctuations"));
-  assert.ok(result.lines.includes('• The "Visits" series is generally increasing with fluctuations, with values between 110 and 145.'));
+  assert.ok(result.short.includes('The "Visits" series fluctuates with no clear trend, with values between 110 and 145.'));
+  assert.ok(result.lines.includes('• The "Visits" series fluctuates with no clear trend, with values between 110 and 145.'));
 });
 
 test("turn: a symmetric hill (5, 10, 15, 10, 5) no longer reads as no clear trend", () => {
