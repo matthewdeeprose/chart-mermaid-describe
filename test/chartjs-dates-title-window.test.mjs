@@ -68,8 +68,15 @@ test("a category window that shows every category is described as no window", ()
 });
 
 test("a category window that leaves a category out is still refused", () => {
-  for (const window of [{ min: 1 }, { min: 0.5 }, { max: 3 }, { max: 3.4 }, { min: "Feb" }, { max: "Apr" }, { min: "June" }, { min: "0" }]) {
+  // An end that is neither one name nor one position.
+  for (const window of [{ min: 0.5 }, { max: 3.4 }, { min: "June" }, { min: "0" }]) {
     assert.deepEqual(describe(chart(NAMES, { scales: { x: window } })), INVALID, JSON.stringify(window));
+  }
+  // One name or one position each end: described, and the words say which names the picture shows.
+  for (const window of [{ min: 1 }, { max: 3 }, { min: "Feb" }, { max: "Apr" }]) {
+    const got = describe(chart(NAMES, { scales: { x: window } }));
+    assert.equal(got.supported, true, `${JSON.stringify(window)} ${got.reason}`);
+    assert.match(got.detailed, /The picture shows only /, JSON.stringify(window));
   }
   assert.deepEqual(describe(chart(["Jan", "Feb", "Mar", "Apr", "Jan"], { scales: { x: { min: "Jan" } } })), INVALID, "a name in the list twice");
   for (const stack of STACKS) {

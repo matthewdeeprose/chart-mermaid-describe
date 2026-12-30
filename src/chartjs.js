@@ -408,7 +408,7 @@
     if (lines !== null) model.stackedLines = lines;
     // Set only where the category scale runs backwards, for the same reason.
     if (family === "cartesian" && cartesianCore().categoryAxisReversed(config, horizontal, domainAxis && domainAxis.labels)) model.categoryAxisReversed = true;
-    // Set only where a window on a number category scale hides categories, and the picture shows exactly the rest.
+    // Set only where a window on the category axis hides categories, and the picture shows exactly the rest.
     const windowed = family === "cartesian" ? cartesianCore().categoryWindow(config, horizontal, domainAxis && domainAxis.labels) : null;
     if (windowed !== null) model.categoryWindow = windowed;
     // Set only where a set end of the value axis leaves values out of the picture and the words can say so.

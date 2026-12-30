@@ -1474,6 +1474,20 @@
       check("a polar area chart with its dataset switched off is refused", off.verdict.reason === "hidden-series", reading(off));
       datasetOff.destroy();
     }
+    // A window on the category axis: the drawn call describes what describe(config) does, with the names the picture shows.
+    {
+      const windowed = (type, x) => ({ type, data: { labels: ["Jan", "Feb", "Mar", "Apr", "May"], datasets: [{ label: "S", data: [10, 20, 30, 40, 50], backgroundColor: "#005c84", borderColor: "#005c84" }] }, options: { scales: { x } } });
+      for (const type of ["line", "bar"]) {
+        const chart = draw(windowed(type, { min: "Mar" }));
+        const got = describeChart(chart);
+        check(`a ${type} chart with a window over its names is described`, got.supported === true && got.detailed.includes("The picture shows only"), `${show(got)} | ${explainChart(chart).differences.join("; ")}`);
+        chart.destroy();
+      }
+      const unpadded = draw(windowed("bar", { min: "Mar", offset: false }));
+      const refusedToo = explainChart(unpadded);
+      check("bars with a window and no padding are refused as their config is", refusedToo.verdict.reason === "invalid-config", reading(refusedToo));
+      unpadded.destroy();
+    }
     return results;
   };
 })();

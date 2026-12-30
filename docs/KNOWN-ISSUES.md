@@ -167,6 +167,14 @@ These depend on how the scales are set.
 
 **What you see.** `describeChart` describes a chart whose only values inside the set ends belong to a series that is switched off. Its sentence about the set end is true, and it also warns that the series is switched off.
 
+#### A chart with a window on its category axis is also told part of each series is cut off
+
+**What you see.** A bar or line chart can have a category axis that shows only some of its names. `describeChart` then gives the warning "The picture cuts off part of "S" at the edge of the plot." for each series, as well as the paragraph that says which names the picture shows. `describe` is not affected.
+
+**Example.** `{ type: "line", data: { labels: ["Jan", "Feb", "Mar", "Apr", "May"], datasets: [{ label: "S", data: [10, 20, 30, 40, 50], backgroundColor: "#c00", borderColor: "#c00" }] }, options: { scales: { x: { min: "Mar" } } } }`. Chart.js 4.5.1 shows "Mar" to "May". `describeChart` says the picture shows only "Mar" to "May", and warns that it cuts off part of "S".
+
+**Why it stays.** The series does have values the picture leaves out, but nothing in the picture looks cut.
+
 ### A list given its own `map` method
 
 Only an array that has lost or replaced its `map` method triggers these. Ordinary arrays never do.
@@ -209,7 +217,7 @@ Only an array that has lost or replaced its `map` method triggers these. Ordinar
 
 #### A window set on `options.scale` still describes every category
 
-**What you see.** You can set `min` or `max` on `options.scale` (the singular spelling) of a bar or line chart. Chart.js then shows only the categories between them. The library describes every category. A window set on `options.scales.x` (the plural spelling) that leaves a category out is refused instead.
+**What you see.** You can set `min` or `max` on `options.scale` (the singular spelling) of a bar or line chart. Chart.js then shows only the categories between them. The library describes every category. A window set on `options.scales.x` (the plural spelling) that leaves a category out is read: the chart says which categories the picture shows, or is refused where it cannot.
 
 **Example.** A bar chart has `labels: ["A", "B", "C", "D", "E"]`, one dataset of `[10, 20, 30, 40, 50]` and `options: { scale: { min: 1, max: 3 } }`. The library reads "The highest value, 50 at "E", is 67% above the average." Chart.js 4.5.1 shows the window 1 to 3, which is the categories B, C and D. The same window on the plural spelling, `options: { scales: { x: { min: 1, max: 3 } } }`, is refused with the reason `invalid-config`.
 

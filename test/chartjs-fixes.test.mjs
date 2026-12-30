@@ -911,13 +911,20 @@ test("a dataset's indexAxis on a pie changes nothing, since a pie has no index a
   assert.deepEqual(r19Describe(pie({ indexAxis: "y" }, { indexAxis: "x" })), plain, "pie, dataset y and options x");
 });
 
-test("a window on the category index scale is refused as invalid-config, whichever bound is set and however it is written", () => {
+test("a window on the category index scale is described with the names shown, or refused as invalid-config where an end is neither a name nor a position", () => {
   const REFUSED = { supported: false, reason: "invalid-config" };
   const windows = { "min and max": { min: 1, max: 3 }, "min only": { min: 2 }, "max only": { max: 2 }, "a name": { min: "B" }, "a typed scale": { type: "category", min: 1, max: 3 } };
   for (const type of ["bar", "line"]) {
     for (const [name, window] of Object.entries(windows)) {
-      assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, scales: { x: window } })), REFUSED, type + ", " + name);
-      assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, options: { indexAxis: "y" }, scales: { y: window } })), REFUSED, type + " horizontal, " + name);
+      for (const config of [r19Chart(type, { labels: R19_AE, scales: { x: window } }), r19Chart(type, { labels: R19_AE, options: { indexAxis: "y" }, scales: { y: window } })]) {
+        const got = r19Describe(config);
+        assert.equal(got.supported, true, type + ", " + name);
+        assert.match(got.detailed, /The picture shows only /, type + ", " + name);
+      }
+    }
+    for (const window of [{ min: "Z" }, { min: 9 }, { min: 1.5 }, { min: "D", max: "B" }]) {
+      assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, scales: { x: window } })), REFUSED, type + " " + JSON.stringify(window));
+      assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, options: { indexAxis: "y" }, scales: { y: window } })), REFUSED, type + " horizontal " + JSON.stringify(window));
     }
     const plain = r19Describe(r19Chart(type, { labels: R19_AE }));
     assert.deepEqual(r19Describe(r19Chart(type, { labels: R19_AE, scales: { x: { min: 0 } } })), plain, type + ", a window that shows every category is no window");

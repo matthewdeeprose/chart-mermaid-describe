@@ -294,9 +294,91 @@
     });
   }
 
+  // The place a category scale's `min` or `max` names, as Chart.js 4.5.1 reads it, or null where it is not a name or a position.
+  // The names are all different where this is read.
+  function categoryPlace(value, labels) {
+    if (typeof value === "string") {
+      const at = labels.indexOf(value);
+      return at >= 0 ? at : null;
+    }
+    return Number.isInteger(value) && value >= 0 && value < labels.length ? value : null;
+  }
+
+  // Are the bars no wider than their own category, so none left out of the window reaches into the picture?
+  function barsKeepToTheirCategory(config) {
+    const { isPlainNumber } = readCore();
+    const within = (index, name, fallback) => {
+      const share = optionOf(config, index, name, undefined, index, fallback);
+      return isPlainNumber(share) && share <= 1;
+    };
+    try {
+      return config.data.datasets.every((ds, i) => {
+        const thickness = optionOf(config, i, "barThickness", undefined, i, undefined);
+        if (thickness !== undefined && thickness !== null) return false;
+        return within(i, "categoryPercentage", DEFAULT_CATEGORY_PERCENTAGE) && within(i, "barPercentage", DEFAULT_BAR_PERCENTAGE);
+      });
+    } catch (problem) {
+      if (problem === CANNOT_READ) return false;
+      throw problem;
+    }
+  }
+
   /**
-   * Which of the categories a window on a number category scale leaves in the picture, where that can be told from the config
-   * alone. It answers only for a picture whose marks are exactly those: points and lines on an unpadded scale, every dataset with
+   * categoryWindow for a category scale: every series lines, or every series bars, drawn so that the marks in the picture are those
+   * of the categories from the start to the end. A chart this answers null for, with a category left out, is refused.
+   * @returns {{from: number, to: number}|null}
+   */
+  function namedCategoryWindow(config, horizontal, labels, scale) {
+    const { readScales, readOption, KIND_BY_TYPE } = readCore();
+    const domainKey = horizontal ? "y" : "x";
+    const idKey = horizontal ? "yAxisID" : "xAxisID";
+    const options = config.options || {};
+    const scales = readScales(options);
+    const datasets = config.data.datasets || [];
+    if (!labels || !datasets.length || scale.labels || new Set(labels).size !== labels.length) return null;
+    if (!isSet(scale.min) && !isSet(scale.max)) return null;
+
+    const from = isSet(scale.min) ? categoryPlace(scale.min, labels) : 0;
+    const to = isSet(scale.max) ? categoryPlace(scale.max, labels) : labels.length - 1;
+    if (from === null || to === null || from > to || (from === 0 && to === labels.length - 1)) return null;
+
+    if (SHARED_SCALE_SETTINGS.concat("type", "stacked").some((key) => isSet(Object(options.scale)[key]))) return null;
+    if (Object.keys(scales).some((key) => scales[key] && scales[key].stacked)) return null;
+    if (datasets.some((ds) => ds[idKey] !== undefined && ds[idKey] !== domainKey)) return null;
+    if (!everyNameHasAValue(datasets, labels.length, Object(scales[horizontal ? "x" : "y"]).type === "logarithmic")) return null;
+
+    // With the clip changed, marks of left-out categories can be painted outside the plot.
+    if (options.clip !== undefined || datasets.some((ds, i) => readOption(config, i, "clip").value !== undefined)) return null;
+
+    const kinds = new Set(datasets.map((ds) => KIND_BY_TYPE[ds.type || config.type]));
+    if (kinds.size !== 1) return null;
+    // Unset, a chart of bars, or with a bar in it, is padded by half a category at each end, and any other is not.
+    const offset = scale.offset !== undefined ? !!scale.offset : config.type === "bar" || kinds.has("bar");
+    if (kinds.has("bar")) return offset && barsKeepToTheirCategory(config) ? { from, to } : null;
+    if (!kinds.has("line") || offset) return null;
+
+    // Part of a point just outside can show at the edge, by the same measure as on a number scale.
+    const reach = largestPointReach(config, labels.length);
+    if (reach > LARGEST_POINT_REACH || (reach > 0 && (to - from) * WINDOW_EDGE_SHARE > 1)) return null;
+    // With one name shown there is no line to draw, so a series with no point there shows nothing.
+    if (from === to && !datasets.every((ds, d) => hasPointAt(config, d, from))) return null;
+    return { from, to };
+  }
+
+  // Is a point drawn for this dataset at this place? One that cannot be read is not taken as drawn.
+  function hasPointAt(config, datasetIndex, item) {
+    try {
+      if (optionOf(config, datasetIndex, "pointStyle", "point", item, undefined) === false) return false;
+      return optionOf(config, datasetIndex, "radius", "point", item, DEFAULTS.point.radius) > 0;
+    } catch (problem) {
+      if (problem === CANNOT_READ) return false;
+      throw problem;
+    }
+  }
+
+  /**
+   * Which of the categories a window on the category axis leaves in the picture, where that can be told from the config
+   * alone. A category scale is answered by namedCategoryWindow. On a number scale it answers only for a picture whose marks are exactly those: points and lines on an unpadded scale, every dataset with
    * a value at every name, and no left-out name close enough to the window to show at the edge of the plot. Anywhere else it is
    * null and the chart says nothing about the window.
    * @param {Object} config - A Chart.js config
@@ -310,6 +392,7 @@
     const options = config.options || {};
     const scales = readCore().readScales(options);
     const scale = scales[domainKey];
+    if (scale && (!scale.type || scale.type === "category")) return namedCategoryWindow(config, horizontal, labels, scale);
     if (!scale || scale.type !== "linear") return null;
 
     const datasets = config.data.datasets || [];
@@ -390,8 +473,10 @@
     const idKey = `${valueKey}AxisID`;
     if (datasets.some((ds) => ds[idKey] !== undefined && ds[idKey] !== valueKey)) return null;
 
-    // A window on a number category axis takes values out of the picture too, so they are not counted as drawn.
+    // A window on a number category axis takes values out of the picture too, so they are not counted as drawn. One on a
+    // category scale is not described together with a cut.
     const index = scales[domainKey];
+    if (hasCategoryWindow(index, labels)) return null;
     let inWindow = () => true;
     if (index && index.type && index.type !== "category" && (isSet(index.min) || isSet(index.max))) {
       if (index.type !== "linear") return null;
@@ -623,8 +708,9 @@
     if (hasMistypedScale(config, options, scales, model.orientation === ORIENTATION_HORIZONTAL ? "y" : "x")) return REASONS.INVALID_CONFIG;
     // Chart.js reads a list of names from options.scale before the data's own lists, so the names read here would not be the ones it draws.
     if (hasOptionsScaleLabels(options)) return REASONS.INVALID_CONFIG;
-    // Chart.js shows only the categories between the index scale's min and max, and the shared builders would describe every one.
-    if (hasCategoryWindow(scales[model.orientation === ORIENTATION_HORIZONTAL ? "y" : "x"], model.domainAxis.labels)) return REASONS.INVALID_CONFIG;
+    // Chart.js shows only the categories between the index scale's min and max, and the shared builders describe every one, so the
+    // chart is described only where the words can say which the picture shows (categoryWindow).
+    if (!model.categoryWindow && hasCategoryWindow(scales[model.orientation === ORIENTATION_HORIZONTAL ? "y" : "x"], model.domainAxis.labels)) return REASONS.INVALID_CONFIG;
     // With `parsing: false` Chart.js takes each plain number as an already parsed row with no x or y, and draws nothing for it.
     if (hasParsingOff(config)) return REASONS.INVALID_CONFIG;
     // Chart.js draws a series label that is a list on several lines of the legend, one per item, and the words would join them with a comma.

@@ -117,6 +117,17 @@ A chart with one label says nothing. A series with no name, or a name that anoth
 
 **A window on a number category scale.** A line or area chart read from a Chart.js config whose index scale is `linear` and has a `min` or `max` that hides categories adds one paragraph to Chart Construction, straight after the opening paragraph: `The picture shows only "2021" to "2023". The figures here cover every year, from "2019" to "2023".` One category shown is named once: `The picture shows only "2023".` The noun is the one the axis takes, `year` or `category`. Everything else, the short description and the data table included, covers every category. The paragraph is left out wherever the picture may show another set of categories than the two sentences name (`docs/KNOWN-ISSUES.md` lists where), and `describeChart` leaves it out when no series shows.
 
+**A window on a category scale.** A bar or line chart read from a Chart.js config whose index scale is a category scale (no `type`, or `"category"`) and has a `min` or `max` that leaves a category out adds the same paragraph, in the same place: `The picture shows only "Mar" to "May". The figures here cover every month, from "Jan" to "May".` Each end set is the text of exactly one label, or a position from 0, and the start is not after the end. The chart is described only where the marks in the picture are those of the named categories:
+
+- every label is different, and the scale has no `labels` of its own;
+- the series are all lines on a scale with no `offset`, or all bars on a scale with `offset`, each bar no wider than its category and with no `barThickness`;
+- no `clip` is set, the chart is not stacked, the value axis leaves no value out, and `options.scale` sets nothing the window depends on;
+- every series has a value at every label and is drawn against that axis;
+- for lines with points: no point reaches more than 12 pixels from its centre, and at most 21 categories show;
+- with one category shown, every line has a point there.
+
+Any other such chart is refused with `invalid-config`.
+
 **The noun for the labels.** `axisNoun` chooses it. The author's x-axis title is never changed, and it is never used as a noun. With no title, the describer names the kind of label it detects ("six months"), or says "categories". With a title, the describer says "categories", unless the title contains a word that starts with the detected noun. "Month", "Monthly figures" and "Academic year" all do, so they read "six months" and "three years". "Team member" over April, May and June does not, so it reads "three categories".
 
 **Single values.** A series with one value reads "The chart has a single value, 42, at "Mon"." A series where every value is the same reads "All three values are 42." or "Both values are 42." That is `degenerateTakeaway`. Next to other series, it reads "Every value in the "Forecast" series is 300." (`degenerateSeriesInsight`). No range, trend or ratio is claimed for a series with no variation (`isDegenerateSeries`).
