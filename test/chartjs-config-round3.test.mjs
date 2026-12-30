@@ -99,8 +99,10 @@ test("CD-120a A5, A6, A7, A8, A9, A10, A11, A13: what a bar or line config shows
   assert.equal(describe(bar({ barPercentage: 20 })).warnings[0].sentence, 'The picture draws the bars for "Mon" and "Tue" over each other.', "A10 names the first two categories");
   // A thickness from a function cannot be read: described with no warning, as its neighbour is.
   assert.deepEqual(describe(bar({ barThickness: () => 300 })), describe(bar()), "A10 a thickness from a function");
-  refusedBesideDescribed(bar({}, { scales: { y: { max: 4 } } }), bar({}, { scales: { y: { max: 5 } } }), "A11 max");
-  refusedBesideDescribed(line({}, { scales: { y: { min: 4 } } }), line({}, { scales: { y: { min: 3 } } }), "A11 min, line");
+  // A value past a set end is described with a sentence on what the picture leaves out; with nothing left to see it stays refused.
+  assert.ok(describe(bar({}, { scales: { y: { max: 4 } } })).detailed.includes("<p>The y-axis ends at 4, so the picture does not show values over 4.</p>"), "A11 max");
+  assert.ok(describe(line({}, { scales: { y: { min: 4 } } })).detailed.includes("<p>The y-axis starts at 4, so the picture does not show values under 4.</p>"), "A11 min, line");
+  refusedBesideDescribed(bar({}, { scales: { y: { min: 9 } } }), bar({}, { scales: { y: { max: 5 } } }), "A11 nothing left");
   const generate = { plugins: { legend: { labels: { generateLabels: () => [{ text: "Apples" }] } } } };
   refusedBesideDescribed(bar({}, generate), bar({}, { plugins: { legend: { display: false, labels: { generateLabels: () => [] } } } }), "A13, beside a legend that is off");
 });

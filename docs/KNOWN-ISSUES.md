@@ -157,6 +157,16 @@ These depend on how the scales are set.
 
 **Why it stays.** A category scale for the values is a mistake in the chart's own settings, and the chart shows it. A refusal needs a check on the type of the value scale for every bar and line chart. We have not added it.
 
+#### A value only just past a set end can show at the edge
+
+**What you see.** The description says the picture does not show values under 25. A value of 24.9 on an axis from 25 to 50 still shows the cut-off top of its point on the bottom edge, and a bar of 24.999999999 shows as a hairline.
+
+**Why it stays.** Chart.js draws a point whose centre is within its own radius and border of the plot. How many pixels that is in values depends on the size of the chart, which a config does not hold.
+
+#### A series switched off counts as something left to see
+
+**What you see.** `describeChart` describes a chart whose only values inside the set ends belong to a series that is switched off. Its sentence about the set end is true, and it also warns that the series is switched off.
+
 ### A list given its own `map` method
 
 Only an array that has lost or replaced its `map` method triggers these. Ordinary arrays never do.

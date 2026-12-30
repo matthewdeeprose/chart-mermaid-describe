@@ -285,7 +285,7 @@ These are the reasons:
 - `pie-length-mismatch`: a pie has a different number of names and values.
 - `partial-circle`: a pie or doughnut does not draw a whole circle (`circumference` is not 360). Chart.js reads `circumference` from the dataset, from the dataset's own `datasets.<type>` entry, from `options.datasets.<type>` and from `options`, and the first that is set decides. `null` is a value that draws no arc, so it is refused too.
 - `non-finite-total`: the values add up to more than a number can hold.
-- `invalid-config`: the config is malformed, or it sets something that would make the words differ from the picture, such as a window on the category scale that leaves a category out, `parsing: false` on a bar or line chart with plain numbers, `options.plugins: null`, a radar value outside the scale's `min` or `max`. A radar series that is not drawn, and radar axis names that are not drawn, are described with a warning.
+- `invalid-config`: the config is malformed, or it sets something that would make the words differ from the picture, such as a window on the category scale that leaves a category out, `parsing: false` on a bar or line chart with plain numbers, `options.plugins: null`, a radar value outside the scale's `min` or `max`, or a bar or line value past a set end of the value axis where the words cannot say truly what the picture leaves out (`docs/STANDARD.md`, "A value axis that leaves values out"). Where they can, the chart is described and says which values the picture does not show. A radar series that is not drawn, and radar axis names that are not drawn, are described with a warning.
 - `builder-error`: the config passed the checks, but writing the words failed. A radar also gets this reason on a page that has not loaded `chartjs-radial.js`, and `describeChart` gets it on a page that has not loaded `chartjs-drawn.js`.
 
 `describeChart(chart)` gives every reason above, and four more of its own:
@@ -652,7 +652,7 @@ Other projects also help people who cannot see a chart. We know of these three, 
 - **Olli** builds a tree that a screen reader user can move through, from a chart specification. chart-mermaid-describe makes no interface. It writes words, and you place them in your own page.
 - **Apple's `AXChartDescriptor`** lets an app describe a chart to VoiceOver on Apple devices. chart-mermaid-describe works on the web and in Node, and it can write HTML and Markdown.
 
-chart-mermaid-describe covers four kinds of chart (bar and line, pie and doughnut, radar, and scatter and bubble), fewer than a general chart tool would. It also describes 25 types of Mermaid diagram, such as flowcharts, Gantt charts and sequence diagrams.
+chart-mermaid-describe covers five kinds of chart (bar and line, pie and doughnut, polar area, radar, and scatter and bubble), fewer than a general chart tool would. It also describes 25 types of Mermaid diagram, such as flowcharts, Gantt charts and sequence diagrams.
 
 ## Known issues
 

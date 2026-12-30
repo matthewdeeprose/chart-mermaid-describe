@@ -66,8 +66,10 @@ test("(a) a series the config cannot answer for is described with no warning, an
   assert.equal(describe(unread).warnings, undefined, "a colour from a function names nothing");
   // Bars stacked on the value axis alone stay refused: they stand side by side and float, which the words do not model.
   assert.deepEqual(describe(bars([barSet("A", [1, 2, 3]), barSet("B", [3, 2, 1])], { scales: { y: { stacked: true } } })), { supported: false, reason: "stacked" });
-  // A value past a set end stays refused: the bar is cut, so the value the words state is not the one drawn.
-  assert.deepEqual(describe(bars([barSet("A", [3, 5, 4])], { scales: { y: { max: 4 } } })), INVALID);
+  // A value past a set end is described, and the words say that the picture does not show it.
+  assert.ok(describe(bars([barSet("A", [3, 5, 4])], { scales: { y: { max: 4 } } })).detailed.includes("<p>The y-axis ends at 4, so the picture does not show values over 4.</p>"));
+  // With nothing left to see it stays refused.
+  assert.deepEqual(describe(bars([barSet("A", [3, 5, 4])], { scales: { y: { min: 9 } } })), INVALID);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------

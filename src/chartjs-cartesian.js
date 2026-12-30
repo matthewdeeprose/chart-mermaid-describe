@@ -350,6 +350,80 @@
     return close ? null : { from, to };
   }
 
+  // What options.scale can put on a value scale that would move its ends, turn it round or change how values are placed.
+  const SHARED_VALUE_SETTINGS = Object.freeze(["min", "max", "reverse", "type", "offset", "stacked"]);
+
+  /**
+   * Which of the ends the author set on the value axis leave values out of the picture, where the chart is described from its data
+   * all the same. The words say the picture does not show the values under the start, or over the end, so it answers only where
+   * that is so: a chart that is not stacked, a linear value scale that runs the usual way with no padding, no `clip`, every dataset
+   * on that scale, something still drawn, and no bar left with no length by the very end it starts from. It runs before the values
+   * are checked, so it reads only finite numbers.
+   * @param {Object} model - from toModel(config)
+   * @param {Object} config - the same Chart.js config
+   * @returns {{start: boolean, end: boolean}|null} Null where no value is past a set end, or the chart is to be refused as it was
+   */
+  function valueAxisCut(model, config) {
+    const axis = model.valueAxis;
+    if (model.family !== "cartesian" || !axis || (axis.min === null && axis.max === null)) return null;
+    const labels = model.domainAxis && model.domainAxis.labels;
+    if (!labels || !model.series.every((r) => Array.isArray(r.values)) || stackIsAsked(model, config)) return null;
+
+    // The value scale itself.
+    const { readScales, readOption } = readCore();
+    const options = config.options || {};
+    const horizontal = model.orientation === ORIENTATION_HORIZONTAL;
+    const [valueKey, domainKey] = horizontal ? ["x", "y"] : ["y", "x"];
+    const scales = readScales(options);
+    const value = scales[valueKey];
+    if ((value.type !== undefined && value.type !== "linear") || value.reverse || value.offset) return null;
+    if (SHARED_VALUE_SETTINGS.some((key) => isSet(Object(options.scale)[key]))) return null;
+    // An end written as anything but a number (text) moves the picture and is not read, so it cannot be spoken for.
+    if (["min", "max"].some((key) => isSet(value[key]) && !Number.isFinite(value[key]))) return null;
+    const low = isSet(value.min) ? value.min : -Infinity;
+    const high = isSet(value.max) ? value.max : Infinity;
+    if (!(low < high)) return null;
+
+    // With the clip changed, values past an end can be painted outside the plot.
+    const datasets = config.data.datasets;
+    if (options.clip !== undefined || datasets.some((ds, i) => readOption(config, i, "clip").value !== undefined)) return null;
+    const idKey = `${valueKey}AxisID`;
+    if (datasets.some((ds) => ds[idKey] !== undefined && ds[idKey] !== valueKey)) return null;
+
+    // A window on a number category axis takes values out of the picture too, so they are not counted as drawn.
+    const index = scales[domainKey];
+    let inWindow = () => true;
+    if (index && index.type && index.type !== "category" && (isSet(index.min) || isSet(index.max))) {
+      if (index.type !== "linear") return null;
+      const from = isSet(index.min) ? numberIn(index.min) : -Infinity;
+      const to = isSet(index.max) ? numberIn(index.max) : Infinity;
+      inWindow = (item) => numberIn(labels[item]) >= from && numberIn(labels[item]) <= to;
+    }
+
+    // A bar starts from 0, or from the set end nearest 0 where 0 is outside the ends.
+    const base = low > 0 ? low : high < 0 ? high : 0;
+    let start = false;
+    let end = false;
+    let drawn = false;
+    for (let i = 0; i < model.series.length; i += 1) {
+      const bar = model.series[i].kind === "bar";
+      // A `base` of the author's own starts the bar somewhere this does not work out.
+      if (bar && readOption(config, i, "base").value !== undefined) return null;
+      const values = model.series[i].values;
+      for (let item = 0; item < values.length; item += 1) {
+        const v = values[item];
+        if (!Number.isFinite(v)) continue;
+        if (v < low) start = true;
+        else if (v > high) end = true;
+        else if (bar && v === base) {
+          // No length. Where the bar starts from a set end, the value is inside the ends and yet not seen.
+          if (base !== 0) return null;
+        } else if (item < labels.length && inWindow(item)) drawn = true;
+      }
+    }
+    return (start || end) && drawn ? { start, end } : null;
+  }
+
   /** True when the config asks Chart.js to stack: the value axis (model.stacked) or any scale entry. */
   function stackIsAsked(model, config) {
     const scales = readCore().readScales(config.options || {});
@@ -572,12 +646,12 @@
     // In a stacked chart a bar stands on the bars before it, not on zero, so the two readings of one bar over another do not apply.
     if (!model.stackedBars) notes.push(...barsBehindOthers(config, model));
     // What a config shows of the drawn call's findings. Two stay refusals, because the words would be wrong: a bar
-    // painted away from its value or cut by its clip, and a value past a set end. Two are only what the picture shows
-    // and are described with a note: bars that overlap, and a series under another's fill or
-    // under full-width bars.
+    // painted away from its value or cut by its clip, and a value past a set end where the words cannot say that the
+    // picture leaves it out (valueAxisCut). Two are only what the picture shows and are described with a note: bars
+    // that overlap, and a series under another's fill or under full-width bars.
     try {
       if (barsAreMovedOrCut(config)) return REASONS.INVALID_CONFIG;
-      if (valuesPastSetEnds(model)) return REASONS.INVALID_CONFIG;
+      if (valuesPastSetEnds(model) && !model.valueCut) return REASONS.INVALID_CONFIG;
     } catch (problem) {
       if (problem === CANNOT_READ) return REASONS.INVALID_CONFIG;
       throw problem;
@@ -1415,6 +1489,7 @@
     stackedLinesOf,
     categoryAxisReversed,
     categoryWindow,
+    valueAxisCut,
     legendIsDrawn,
     // A line dataset and a radar dataset are both a line with points: chartjs-radial.js asks this one question in the same way.
     seriesIsDrawn,
