@@ -1488,6 +1488,36 @@
       check("bars with a window and no padding are refused as their config is", refusedToo.verdict.reason === "invalid-config", reading(refusedToo));
       unpadded.destroy();
     }
+    // With the window told in words, a mark of a name left out lies outside the plot and is not also told as cut off.
+    {
+      const chartOf = (type, x, y = {}) => ({ type, data: { labels: ["2019", "2020", "2021", "2022", "2023"], datasets: [{ label: "S", data: [10, 20, 30, 40, 50], backgroundColor: "#005c84", borderColor: "#005c84" }] }, options: { scales: { x, y } } });
+      const cut = "The picture cuts off part of \"S\" at the edge of the plot.";
+      const toldCut = (got) => got.warnings.some((w) => w.sentence === cut);
+      const rows = [
+        ["a windowed line", chartOf("line", { min: "2021" })],
+        ["windowed bars", chartOf("bar", { min: "2020", max: "2022" })],
+        ["a line with a window on a number scale", chartOf("line", { type: "linear", min: 2021 })],
+      ];
+      for (const [name, config] of rows) {
+        const chart = draw(config);
+        const got = describeChart(chart);
+        check(`${name} is not warned about the marks of names left out`, got.supported === true && got.detailed.includes("The picture shows only") && !toldCut(got), show(got));
+        chart.destroy();
+      }
+      const bars = draw(chartOf("bar", { type: "linear", min: 2021 }));
+      const unsaid = describeChart(bars);
+      check("a chart whose words name no window keeps the warning on marks outside the plot", unsaid.supported === true && !unsaid.detailed.includes("The picture shows only") && toldCut(unsaid), show(unsaid));
+      bars.destroy();
+      // Drawn with a value axis end that leaves one shown value outside the plot, then the end taken off with no update. The value is
+      // that of the first name shown in one chart and of the last in the other.
+      for (const [name, x, end, value] of [["first", { min: "2021" }, "min", 35], ["last", { max: "2021" }, "max", 25]]) {
+        const stale = draw(chartOf("line", x, { [end]: value }));
+        delete stale.config.options.scales.y[end];
+        const kept = describeChart(stale);
+        check(`a windowed chart with the mark of the ${name} name shown outside the plot keeps the warning`, kept.supported === true && kept.detailed.includes("The picture shows only") && toldCut(kept), show(kept));
+        stale.destroy();
+      }
+    }
     return results;
   };
 })();

@@ -46,13 +46,13 @@ Ordinary decimal values, two solid areas or a pie value of 0 are enough to meet 
 
 **Why it stays.** The sentence is true, because a value of 0 has no slice to draw. It may not be news to the reader. Leaving it out needs a separate rule for 0, and we have not added one.
 
-#### An average that prints rounded beside a percentage worked from the exact average
+#### A percentage that differs by a point from the one the printed average gives
 
-**What you see.** The sentence that gives the highest value works its percentage from the exact average. The average line below it prints the rounded average. The two can look as if they disagree.
+**What you see.** The sentence that gives the highest or lowest value works its percentage from the exact average. The average line prints one more decimal when the two would disagree. That one decimal is not always enough.
 
-**Example.** A bar chart of `[0.01, 0.04]` with the names A and B reads "The highest value, 0.04 at "B", is 60% above the average." beside "Average value: 0.03." The exact average is 0.025, and 0.04 is 60% above it. Worked from the printed 0.03, the figure would be 33%. A Mermaid xychart of the same two values reads the same pair, with "at the second point" in place of the name.
+**Example.** A bar chart of `[0.6, 0.4, 0.1]` reads "64% above the average." beside "Average value: 0.367." Worked from 0.367, the figure is 63%.
 
-**Why it stays.** The percentage is right for the exact average, and the printed average is rounded. Changing either one changes wording that the tests pin. We have not made that change.
+**Why it stays.** The percentage is right. In 2,000 made-up lists, 43 still differed and none by 5 points or more. More decimals are harder to hear.
 
 #### A median exactly a twentieth of the range from a shorter figure can print one more decimal
 
@@ -166,14 +166,6 @@ These depend on how the scales are set.
 #### A series switched off counts as something left to see
 
 **What you see.** `describeChart` describes a chart whose only values inside the set ends belong to a series that is switched off. Its sentence about the set end is true, and it also warns that the series is switched off.
-
-#### A chart with a window on its category axis is also told part of each series is cut off
-
-**What you see.** A bar or line chart can have a category axis that shows only some of its names. `describeChart` then gives the warning "The picture cuts off part of "S" at the edge of the plot." for each series, as well as the paragraph that says which names the picture shows. `describe` is not affected.
-
-**Example.** `{ type: "line", data: { labels: ["Jan", "Feb", "Mar", "Apr", "May"], datasets: [{ label: "S", data: [10, 20, 30, 40, 50], backgroundColor: "#c00", borderColor: "#c00" }] }, options: { scales: { x: { min: "Mar" } } } }`. Chart.js 4.5.1 shows "Mar" to "May". `describeChart` says the picture shows only "Mar" to "May", and warns that it cuts off part of "S".
-
-**Why it stays.** The series does have values the picture leaves out, but nothing in the picture looks cut.
 
 ### A list given its own `map` method
 

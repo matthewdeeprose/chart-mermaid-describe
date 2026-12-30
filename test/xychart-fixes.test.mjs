@@ -964,7 +964,7 @@ test("a huge whole-number statistic is spoken to 15 figures, not padded with rou
 
 test("a mean that is not zero is never spoken as 0 when the range holds zero", () => {
   const out = describe(chart(band(null, label(3)), [bar("S", [-0.00000015, 0.00000025, 0.00000009])]));
-  assert.ok(out.lines.includes("• Average value: 0.000000063."));
+  assert.ok(out.lines.includes("• Average value: 0.0000000633."));
   assert.ok(describe(chart(band(null, label(3)), [bar("S", [-1, 1, 0.013])])).lines.includes("• Average value: 0.0043."));
   // Just on the other side: a true zero stays zero.
   assert.ok(describe(chart(band(null, label(4)), [bar("S", [-5, 5, -2, 2])])).lines.includes("• Average value: 0."));
@@ -1242,7 +1242,7 @@ test("tie: an exact decimal tie in a mean rounds half away from zero, whichever 
   assert.equal(average(NINE_VALUES), "• Average value: 22.6.");
   assert.equal(average(NINE_VALUES.map((value) => -value)), "• Average value: -22.6.");
   // 1.005: the double is a hair below the tie.
-  assert.equal(average([2.01, 0]), "• Average value: 1.01.");
+  assert.equal(average([2.01, 0]), "• Average value: 1.005.");
   assert.equal(average([-2.01, 0]), "• Average value: -1.01.");
   // The short tier says the same figure.
   assert.ok(describe(chart(band(null, label(2)), [bar("S", [0.95, 1.06])])).short.includes("Values range from 0.95 to 1.06 with an average of 1.01."));
@@ -1263,11 +1263,12 @@ test("tie: the rule holds where the sentence changes its precision and where dec
   assert.equal(average([99, 100.9]), "• Average value: 100.");
   assert.equal(average([99, 102]), "• Average value: 101.");
   // A mean at the end of its range is written with more decimals until it lies inside, and those decimals round the same way: 0.00015.
-  assert.equal(average([0.0003, 0]), "• Average value: 0.0002.");
+  assert.equal(average([0.0003, 0]), "• Average value: 0.00015.");
   assert.equal(average([-0.0003, 0]), "• Average value: -0.0002.");
   // 0.000125 is not a tie at four decimals (it is 1.25 of them), so it rounds down: 0.0001 is a tenth of the range (0.00025) away, so (round 17)
-  // the ends' five decimals are used, and it is a tie at five: 0.00013.
-  assert.equal(average([0.00025, 0]), "• Average value: 0.00013.");
+  // the ends' five decimals are used, and it is a tie at five: 0.00013. The sentence beside it says 100% above the average, which 0.00013
+  // does not give, so the item takes one more decimal: 0.000125.
+  assert.equal(average([0.00025, 0]), "• Average value: 0.000125.");
 });
 
 // The same rule at the other places a typed value is rounded for print: an end of the range in the short tier, and the median (a typed value
@@ -1358,7 +1359,7 @@ test("average: a mean below the smallest normal double is spoken from its exact 
   // Must not move: a mean whose two figures survive the double (1e-310 has 13 figures of precision), and a mean in the normal range.
   assert.equal(average([1e-310, 0]), `• Average value: 0.${"0".repeat(310)}5.`);
   // Round 17: 1.25e-308 is the mean and 1e-308 was a tenth of the range (2.5e-308) away, so the bullet is written to two figures: 1.3e-308.
-  assert.equal(average([2.5e-308, 0]), `• Average value: 0.${"0".repeat(307)}13.`);
+  assert.equal(average([2.5e-308, 0]), `• Average value: 0.${"0".repeat(307)}125.`);
   assert.equal(average([1e-300, 0]), `• Average value: 0.${"0".repeat(300)}5.`);
 });
 
@@ -1486,7 +1487,7 @@ test("average: a mean too small for a double to hold is spoken from its exact di
   assert.equal(average([5e-324, 1e-323]), `• Average value: 0.${"0".repeat(323)}75.`);
   // Must not move: a mean in the subnormal range that still holds three figures keeps the fewest-figures reading.
   // Round 17: 1.25e-308 is the mean and 1e-308 was a tenth of the range (2.5e-308) away, so the bullet is written to two figures: 1.3e-308.
-  assert.equal(average([2.5e-308, 0]), `• Average value: 0.${"0".repeat(307)}13.`);
+  assert.equal(average([2.5e-308, 0]), `• Average value: 0.${"0".repeat(307)}125.`);
 });
 
 // Two ends under 0.1 are each written to two significant figures, and a pair closer together than one unit of
@@ -1705,7 +1706,7 @@ test("short tier: an average beside an end printed about is written to the decim
   assert.ok(detailedOf([12.345, 19.876, 14.5]).includes("• Average value: 15.6."));
   // A takeaway that is not the range sentence: round 17 gives the bullet the sentence's test too (it stood at 0.0001 for a mean of 0.000125,
   // a tenth of the range 0.00025 away), so it is written to the typed ends' five decimals.
-  assert.ok(detailedOf([0.00025, 0]).includes("• Average value: 0.00013."));
+  assert.ok(detailedOf([0.00025, 0]).includes("• Average value: 0.000125."));
   assert.ok(short([0.09468, 0.0952, 0.10479], line).includes('The "S" series rises, ranging from about 0.095 to about 0.105.'));
 });
 

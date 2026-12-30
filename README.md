@@ -658,7 +658,7 @@ chart-mermaid-describe covers five kinds of chart (bar and line, pie and doughnu
 
 Most known issues in the chart descriptions need an unusual chart. These are the ones an ordinary chart can meet:
 
-- A rounded average can sit beside a percentage worked from the exact average, so the two can look as if they disagree.
+- A percentage from the average can differ by a point or two from the one you would work out from the printed average.
 - A median can print with one more decimal than the rounding rule needs.
 - Two curved solid areas, with the back one hidden, get no warning that it cannot be seen.
 
