@@ -1551,6 +1551,47 @@
       check("two value axes: a left title painted over comes before a right title found by its size", JSON.stringify(titles) === JSON.stringify([said("left", LEFT), said("right", RIGHT)]), got.supported ? (got.warnings || []).map((w) => w.sentence).join(" ") : got.reason);
       covered.destroy();
     }
+    // A negative padding can shrink an axis's box past its title while the text stays where Chart.js draws it: the title is looked for there.
+    {
+      // A line through the middle of the plot, so that a title drawn inside the plot is clear of the marks.
+      const axisTitle = (axis, position, padding, title = {}, indexAxis = "x") => {
+        const scales = { [indexAxis === "x" ? "y" : "x"]: { min: 0, max: 20 } };
+        scales[axis] = { ...scales[axis], position, title: { display: true, text: "Units sold", padding, ...title } };
+        return { type: "line", data: { labels: DAYS.slice(), datasets: [{ label: "Sales", data: [8, 9, 8], borderColor: rgb(200, 0, 0), backgroundColor: rgb(200, 0, 0) }] }, options: { indexAxis, scales } };
+      };
+      const lines = { text: ["Units sold", "in each week"], font: { size: 24 } };
+      const toldTitle = (got) => (got.warnings || []).some((w) => w.kind === "title-not-seen");
+      const rows = [
+        ["a left y title with a bottom padding of -60", axisTitle("y", "left", { bottom: -60 })],
+        ["a right y title with a bottom padding of -60", axisTitle("y", "right", { bottom: -60 })],
+        ["a top x title with a bottom padding of -60", axisTitle("x", "top", { bottom: -60 })],
+        ["a bottom x title with a top padding of -60", axisTitle("x", "bottom", { top: -60 })],
+        ["a two-line left y title with a bottom padding of -90", axisTitle("y", "left", { bottom: -90 }, lines)],
+        ["a two-line right y title with a bottom padding of -90", axisTitle("y", "right", { bottom: -90 }, lines)],
+        ["a two-line top x title with a bottom padding of -90", axisTitle("x", "top", { bottom: -90 }, lines)],
+        ["a two-line bottom x title with a top padding of -90", axisTitle("x", "bottom", { top: -90 }, lines)],
+        ["a horizontal line chart's left title with a bottom padding of -60", axisTitle("y", "left", { bottom: -60 }, {}, "y")],
+        ["a left y title with a padding of y -60 alone", axisTitle("y", "left", { y: -60 })],
+        ["a bottom x title with a padding of y -60 alone", axisTitle("x", "bottom", { y: -60 })],
+      ];
+      for (const [name, config] of rows) {
+        const chart = draw(config);
+        const got = describeChart(chart);
+        check(`describeChart tells no title-not-seen for ${name}, which the picture shows`, got.supported === true && !toldTitle(got), `${show(got)} | ${explainChart(chart).differences.join("; ")}`);
+        chart.destroy();
+      }
+      // The same padding with the title painted over after it is drawn: it is still told.
+      const paintOver = { id: "paintOver", afterDraw: (chart) => { const { ctx, scales } = chart; ctx.save(); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, scales.y.top, scales.y.left + 30, scales.y.height); ctx.restore(); } };
+      const painted = draw({ ...axisTitle("y", "left", { bottom: -60 }), plugins: [paintOver] });
+      const over = describeChart(painted);
+      check("describeChart still tells title-not-seen for a left y title painted over", over.supported === true && toldTitle(over), `${show(over)} | ${explainChart(painted).differences.join("; ")}`);
+      painted.destroy();
+      // Bars drawn over a title that sits inside the plot: it is still told.
+      const under = draw(bar1({ scales: { x: { position: "top", title: { display: true, text: "Units sold", padding: { bottom: -60 } } } } }));
+      const barred = describeChart(under);
+      check("describeChart still tells title-not-seen for a top x title under the bars", barred.supported === true && toldTitle(barred), `${show(barred)} | ${explainChart(under).differences.join("; ")}`);
+      under.destroy();
+    }
     return results;
   };
 })();

@@ -309,13 +309,49 @@ In the examples, `describe(config)` reads the config, and `describeChart(chart)`
 
 **Why it stays.** A gradient's colours cannot be read back, so the library judges it from the picture, and that check looks at a whole series. It never calls a plainly drawn series hidden because of its gradient.
 
-#### A readable axis title can be said not to be shown clearly
+#### An axis title on the right or at the bottom can be told as not shown when it shows
 
-**What you see.** An axis title with a negative `padding` can be plainly readable and still be warned. Either call can warn of a title with a negative `padding.y`, which Chart.js ignores, or of a right-hand or bottom axis title whose negative padding still leaves it on the canvas. The drawn call can also warn of one whose large negative padding (a `padding.bottom` of -60 on a left-hand title) moves the axis's box off the text.
+**What you see.** A title on a right or bottom axis has a negative padding on both sides. It can stay on the picture, and both calls still say the picture does not show it.
+
+**Example.** A bar chart with `options: { scales: { y: { position: "right", title: { display: true, text: "Sales in pounds", font: { size: 24 }, padding: -60 } } } }`. The title shows. Both calls say "The picture does not show the y-axis title "Sales in pounds" clearly."
+
+**Why it stays.** How far the axis moves depends on the width or height of its numbers, which only a drawn chart has. A wider rule also stopped warning about titles that had gone.
 
 #### Two value axes: `describe(config)` does not warn of a right-hand title laid off the canvas
 
 **What you see.** `describe(config)` asks this of the scale ids `x` and `y` only, so a right-hand title laid off the canvas gets no warning from it. The drawn call does warn.
+
+#### A negative padding on an axis title can remove the axis numbers, with no warning
+
+**What you see.** The numbers on the value axis are drawn off the picture. Neither call says so. The words still give every value.
+
+**Example.** A bar chart with `options: { scales: { y: { title: { display: true, text: "Sales in pounds", padding: { bottom: -60 } } } } }`. The title shows and the numbers do not.
+
+**Why it stays.** A warning about missing numbers needs a new sentence, which we have not written.
+
+#### A title partly off the picture can be under half shown with no warning
+
+**What you see.** The edge of the picture cuts most of a title off. Neither call says so.
+
+**Example.** A bar chart 800 by 400 with `options: { layout: { padding: { left: -20 } }, scales: { y: { title: { display: true, text: "Sales in pounds", font: { size: 24 } } } } }`. Under half of the title shows.
+
+**Why it stays.** The check compares what shows with the text drawn alone on the same canvas, so the part cut off by the edge is not counted against it.
+
+#### `describe(config)` reads an axis title's padding under Chart.js's own defaults
+
+**What you see.** A page changes `Chart.defaults.scale.title.padding`, and a `padding.y` on one chart then moves its title off the picture. `describe(config)` does not warn. `describeChart` does.
+
+**Example.** A page sets `Chart.defaults.scale.title.padding = 4`. A bar chart has `options: { scales: { y: { title: { display: true, text: "Sales in pounds", padding: { y: -60 } } } } }`. The title does not show. `describeChart` says "The picture does not show the y-axis title "Sales in pounds" clearly." and `describe(config)` gives no warning.
+
+**Why it stays.** `describe(config)` has only the config, so it reads it as Chart.js would with its defaults unchanged. Call `describeChart` where a page changes them.
+
+#### A title about half covered by a bar can go unwarned
+
+**What you see.** A bar is drawn over about half of an axis title, which is then hard to read. Neither call says so.
+
+**Example.** A bar chart 320 by 200, with the labels "January" to "April", `data: [12, 19, 7, 15]`, `backgroundColor: "#888888"` and `options: { plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: "Sales in pounds", color: "#000000", align: "start", padding: { bottom: -100 } } } } }`. About 48% of the title shows.
+
+**Why it stays.** A rule strict enough to warn here also warned of titles that are plainly readable.
 
 ### Polar area charts
 
