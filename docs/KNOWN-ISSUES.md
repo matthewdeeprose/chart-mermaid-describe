@@ -353,6 +353,20 @@ In the examples, `describe(config)` reads the config, and `describeChart(chart)`
 
 **Why it stays.** A rule strict enough to warn here also warned of titles that are plainly readable.
 
+#### The short description can name a series that is switched off
+
+**What you see.** A chart's largest series starts switched off. The short description says it shows the highest overall values, then says the picture does not show it. `describe(config)` and `describeChart` both do this.
+
+#### A switched-off bar series too short to see
+
+**What you see.** Every bar of a switched-off series would be under a pixel long. `describeChart` says nothing about it. `describe(config)` says the picture does not show it, because it is switched off.
+
+**Example.** Bars of 500, 600 and 700, and a switched-off series of 2, 2 and 2.
+
+#### `describeChart` can warn about two series when one is switched off
+
+**What you see.** `describeChart` can say "The picture draws the bars of "South" behind the bars of "North"." while "South" is switched off. `describe(config)` refuses that chart.
+
 ### Polar area charts
 
 #### Some polar area charts are not described

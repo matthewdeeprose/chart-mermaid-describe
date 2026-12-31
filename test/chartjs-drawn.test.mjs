@@ -762,11 +762,11 @@ test("CD-144: a pie's one switched-off dataset is named the pie, and a doughnut'
   assert.equal(off({ family: "cartesian" }), "The picture does not show series 1, because it is switched off.");
 });
 
-// CD-144 (owner ruling 456.3): a series the config starts switched off is described by the drawn call; describe(config) still refuses it.
-test("CD-144: the drawn call reads the chart's config without any dataset's own hidden, and describe(config) alone still refuses a hidden series", () => {
+// CD-144 (owner ruling 456.3): a series the config starts switched off is described by the drawn call, and by describe(config).
+test("CD-144: the drawn call reads the chart's config without any dataset's own hidden, and describe(config) alone says the series is switched off", () => {
   const dataset = (label, extra) => ({ label, data: [1, 2], ...extra });
   const config = { type: "line", data: { labels: ["A", "B"], datasets: [dataset("Sales", {}), dataset("Costs", { hidden: true }), dataset("Tax", { hidden: false })] } };
-  assert.deepEqual(lib.chartjs.describe(config), { supported: false, reason: "hidden-series" });
+  assert.deepEqual(lib.chartjs.describe(config).warnings.map((w) => w.sentence), ['The picture does not show "Costs", because it is switched off.']);
   const read = drawn.configOf({ config });
   const words = lib.chartjs.describe(read);
   assert.equal(words.supported, true, JSON.stringify(words));

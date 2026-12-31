@@ -1265,6 +1265,115 @@
   }
 
   // ---------------------------------------------------------------------
+  // A series the settings start switched off
+  // ---------------------------------------------------------------------
+
+  const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value) && !ArrayBuffer.isView(value);
+
+  /**
+   * The config with every dataset's own `hidden` taken out, or null where no dataset has one to take out. Only what describe reads is
+   * carried over, and a dataset is copied with its getters kept as getters, as the drawn call does (chartjs-drawn.js dataWithoutHidden).
+   */
+  function withEverySeriesOn(config) {
+    const data = config.data;
+    const hasHidden = (dataset) => isPlainObject(dataset) && Object.prototype.hasOwnProperty.call(dataset, "hidden");
+    if (!isPlainObject(data) || !Array.isArray(data.datasets) || !data.datasets.some(hasHidden)) return null;
+    const datasets = data.datasets.map((dataset) => {
+      if (!hasHidden(dataset)) return dataset;
+      // The prototype is kept: a dataset made from a class may hold its label or data there.
+      const own = Object.getOwnPropertyDescriptors(dataset);
+      delete own.hidden;
+      return Object.create(Object.getPrototypeOf(dataset), own);
+    });
+    return { type: config.type, data: { ...data, datasets }, options: config.options, plugins: config.plugins };
+  }
+
+  /** Would a series show anything if it were on? A series of gaps would not, nor would a bar series of zeros, which draws no bar. */
+  function hasSomethingToShow(series) {
+    const given = (v) => v !== null && v !== undefined;
+    if (series.points !== null) return series.points.some((p) => given(p.x) && given(p.y));
+    const values = series.values.filter(given);
+    return values.length > 0 && !(series.kind === "bar" && values.every((v) => v === 0));
+  }
+
+  /**
+   * Does a point of a switched-off series lie on another point? The words would then say that the picture draws one on top of the
+   * other, and it draws only one. Points share a spot when their x and y are the same numbers, as charts-points.js keys them.
+   * @param {Object} shape - the points shape of the chart with every series on
+   * @param {number[]} off - the indexes of the switched-off series
+   * @returns {boolean}
+   */
+  function sharedSpotHoldsAnOffPoint(shape, off) {
+    const spots = new Map();
+    shape.series.forEach((series, index) => {
+      for (const { x, y } of series.points) {
+        if (x === null || x === undefined || y === null || y === undefined) continue;
+        const key = `${x}|${y}`;
+        const spot = spots.get(key) ?? { count: 0, off: false };
+        spots.set(key, { count: spot.count + 1, off: spot.off || off.includes(index) });
+      }
+    });
+    return [...spots.values()].some((spot) => spot.count > 1 && spot.off);
+  }
+
+  // The warnings whose `other` is a second series. In the rest, `other` is a category or an axis.
+  const PAIRED_SERIES_WARNINGS = Object.freeze(["series-same-place", "bars-behind"]);
+
+  /** Does a warning speak of any of these series, alone, in a pair or in a group of one colour? */
+  function warningSpeaksOf(warning, indexes) {
+    const named = [warning.series];
+    if (PAIRED_SERIES_WARNINGS.includes(warning.kind)) named.push(warning.other);
+    // A group of series in one colour lists them all; a pie's group lists segments and has no `series`.
+    if (warning.kind === "same-colour" && warning.series !== undefined) named.push(...warning.members);
+    return named.some((index) => indexes.includes(index));
+  }
+
+  /** The config holding only the series that show: every switched-off dataset taken out. */
+  function withShownSeriesOnly(config, off) {
+    const datasets = config.data.datasets.filter((_, index) => !off.includes(index));
+    return { type: config.type, data: { ...config.data, datasets }, options: config.options, plugins: config.plugins };
+  }
+
+  /**
+   * Is the chart holding only the series that show described, with exactly these warning sentences (order not counted)? A switched-off
+   * series can cause a warning about a series that shows, by covering it, or take one away.
+   * @param {Object} config - the config as written
+   * @param {number[]} off - the indexes of the switched-off series
+   * @param {Object[]} warnings - the warnings of the chart with every series on
+   * @returns {boolean}
+   */
+  function shownSeriesWarnTheSame(config, off, warnings) {
+    const shown = describe(withShownSeriesOnly(config, off));
+    if (!shown.supported) return false;
+    const theirs = new Set((shown.warnings ?? []).map((warning) => warning.sentence));
+    const ours = new Set(warnings.map((warning) => warning.sentence));
+    return ours.size === theirs.size && [...ours].every((sentence) => theirs.has(sentence));
+  }
+
+  /**
+   * How a config that starts some of its series switched off is read: as the chart with every series on, and a warning for each that is off.
+   * A chart refused with every series on keeps that refusal. Null where the chart stays refused as `hidden-series`: every series off, a
+   * stacked chart (its sentences speak of the whole bar, which the picture no longer shows), or a `hidden` that cannot be taken out.
+   * describe() also keeps it refused where the words with every series on would be untrue of the picture: a shared spot holds a
+   * switched-off point, a warning speaks of a switched-off series, or the warnings are not those of the series that show on their own.
+   * @param {Object} config - A Chart.js config
+   * @param {Object} model - from toModel(config)
+   * @returns {Object|null}
+   */
+  function readSwitchedOff(config, model) {
+    if (!model.series.some((series) => series.shown)) return null;
+    const on = withEverySeriesOn(config);
+    if (on === null) return null;
+    const onModel = toModel(on);
+    if (onModel.series.some((series) => !series.shown)) return null;
+    const classified = classifyModel(onModel, on);
+    if (classified.verdict.supported && onModel.family === "cartesian" && cartesianCore().stackIsAsked(onModel, on)) return null;
+    const off = model.series.flatMap((series, i) => (series.shown ? [] : [i]));
+    const switchedOff = off.filter((i) => hasSomethingToShow(onModel.series[i])).map((i) => ({ kind: "series-switched-off", series: i }));
+    return { config: on, model: onModel, off, switchedOff, ...classified };
+  }
+
+  // ---------------------------------------------------------------------
   // Public describe()
   // ---------------------------------------------------------------------
 
@@ -1280,14 +1389,18 @@
       if (!config || typeof config !== "object" || !config.data) {
         return unsupported(REASONS.NO_CONFIG);
       }
-      const model = toModel(config);
-      const { verdict, drawn, notes } = classifyModel(model, config);
+      const written = toModel(config);
+      let reading = { config, model: written, off: [], switchedOff: [], ...classifyModel(written, config) };
+      if (reading.verdict.reason === REASONS.HIDDEN_SERIES) reading = readSwitchedOff(config, written) ?? reading;
+      // From here `described` is the config the words are made from: the one given, or it with every series on.
+      const { config: described, model, verdict, drawn, notes, off, switchedOff } = reading;
       if (!verdict.supported) return verdict;
       readingConfig = false;
       // A polar area chart is never a ring: Chart.js draws it no hole for a `cutout`.
-      const polar = config.type === "polarArea";
-      const pieOptions = model.family === "proportion" && config.type !== TYPE_SCATTER && !polar ? proportionCore().pieOptionsFor(config, drawn) : undefined;
-      const pointsShape = isPointsType(config.type) ? pointsCore().toPointsShape(model, config) : null;
+      const polar = described.type === "polarArea";
+      const pieOptions = model.family === "proportion" && described.type !== TYPE_SCATTER && !polar ? proportionCore().pieOptionsFor(described, drawn) : undefined;
+      const pointsShape = isPointsType(described.type) ? pointsCore().toPointsShape(model, described) : null;
+      if (pointsShape !== null && off.length && sharedSpotHoldsAnOffPoint(pointsShape, off)) return unsupported(REASONS.HIDDEN_SERIES);
       const tiers =
         pointsShape !== null
           ? pointsCore().composePoints(pointsShape)
@@ -1296,12 +1409,14 @@
           : model.family === "proportion"
             ? composePie(model.title ?? "", toPieSegmentsShape(model), pieOptions)
             : model.family === "radial"
-              ? radialCore().composeRadar(model, config)
+              ? radialCore().composeRadar(model, described)
               : composeXychart(toXychartShape(model), {
-                  drawsSeriesName: readCore().readLegend(config).drawsName,
+                  drawsSeriesName: readCore().readLegend(described).drawsName,
                 });
+      // What the picture shows less of, then each series switched off: the order the drawn call gives them in.
+      const warnings = [...notes, ...switchedOff];
       // A chart with nothing the picture shows less of keeps the result it always had, byte for byte.
-      if (notes.length === 0) return { supported: true, ...tiers };
+      if (warnings.length === 0 && off.length === 0) return { supported: true, ...tiers };
       const claims = {
         family: model.family,
         ring: !!(pieOptions && pieOptions.chartWord === "doughnut"),
@@ -1316,7 +1431,15 @@
       };
       // A scatter chart's axis titles come from its own shape, as the drawn call reads them (titleWordsOf).
       if (pointsShape !== null) Object.assign(claims, { family: "scatter", shape: pointsShape });
-      return withWarnings(tiers, notes, claims);
+      if (off.length) {
+        // What the chart with every series on is warned of: none of it may speak of a series the picture does not draw, and it must
+        // be what the series that show are warned of on their own.
+        const twinWarnings = withWarnings(tiers, notes, claims).warnings;
+        if (twinWarnings.some((warning) => warningSpeaksOf(warning, off))) return unsupported(REASONS.HIDDEN_SERIES);
+        if (!shownSeriesWarnTheSame(config, off, twinWarnings)) return unsupported(REASONS.HIDDEN_SERIES);
+        if (warnings.length === 0) return { supported: true, ...tiers };
+      }
+      return withWarnings(tiers, warnings, claims);
     } catch (err) {
       logWarn("describe failed", err);
       // A builder that sums in its own order can overflow where the adapter's check, in the order

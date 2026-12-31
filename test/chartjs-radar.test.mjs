@@ -334,10 +334,10 @@ test("R8: a series that draws no ink is described with a warning, wherever the s
   assert.equal(describe(withSeries(0, { pointRadius: () => 3 })).warnings, undefined, "a scriptable radius beside a line");
 });
 
-test("a truthy hidden hides a series, as Chart.js reads it, and is refused", () => {
+test("a truthy hidden hides a series, as Chart.js reads it, and the series is said to be switched off", () => {
   // Measured: hidden 1 and "false" hide the series; 0 and null do not; datasets.radar.hidden is not read.
-  for (const hidden of [1, "false", "yes"]) assert.deepEqual(describe(withSeries(1, { hidden })), { supported: false, reason: REASONS.HIDDEN_SERIES }, String(hidden));
-  for (const hidden of [0, null, false]) assert.equal(describe(withSeries(1, { hidden })).supported, true, String(hidden));
+  for (const hidden of [1, "false", "yes"]) assert.deepEqual(describe(withSeries(1, { hidden })).warnings.map((w) => `${w.kind}:${w.series}`), ["series-switched-off:1"], String(hidden));
+  for (const hidden of [0, null, false]) assert.equal(describe(withSeries(1, { hidden })).warnings, undefined, String(hidden));
   assert.equal(describe(withSeries(1, { datasets: { radar: { hidden: true } } })).supported, true);
 });
 

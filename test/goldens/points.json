@@ -13754,9 +13754,30 @@
     ],
     "expected": {
       "describe": {
-        "supported": false,
-        "reason": "hidden-series"
-      }
+        "supported": true,
+        "short": "A scatter chart with four points in two series. The picture does not show \"B\", because it is switched off.",
+        "shortHTML": "A scatter chart with four points in two series. The picture does not show &quot;B&quot;, because it is switched off.",
+        "detailed": "<section class=\"chart-describe-warnings\">\n<h4>Hard to see in the picture</h4>\n<ul>\n<li>The picture does not show &quot;B&quot;, because it is switched off.</li>\n</ul>\n</section>\n<h4>Chart Construction</h4>\n<p>A scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The x values run from 1 to 4.</li>\n<li>The y values run from 1 to 4.</li>\n<li>\"A\": two points, x from 1 to 2, both with the y value 2.</li>\n<li>\"B\": two points, x from 3 to 4, y from 1 to 4.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Point</th><th scope=\"col\">Series</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>A</td><td>1</td><td>2</td></tr>\n<tr><th scope=\"row\">2</th><td>A</td><td>2</td><td>2</td></tr>\n<tr><th scope=\"row\">3</th><td>B</td><td>3</td><td>4</td></tr>\n<tr><th scope=\"row\">4</th><td>B</td><td>4</td><td>1</td></tr>\n</tbody>\n</table>",
+        "warnings": [
+          {
+            "kind": "series-switched-off",
+            "series": 1,
+            "sentence": "The picture does not show \"B\", because it is switched off.",
+            "sentenceHTML": "The picture does not show &quot;B&quot;, because it is switched off."
+          }
+        ],
+        "warningsHTML": "<section class=\"chart-describe-warnings\">\n<h4>Hard to see in the picture</h4>\n<ul>\n<li>The picture does not show &quot;B&quot;, because it is switched off.</li>\n</ul>\n</section>",
+        "dataOnly": {
+          "short": "A scatter chart with four points in two series.",
+          "shortHTML": "A scatter chart with four points in two series.",
+          "detailed": "<h4>Chart Construction</h4>\n<p>A scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The x values run from 1 to 4.</li>\n<li>The y values run from 1 to 4.</li>\n<li>\"A\": two points, x from 1 to 2, both with the y value 2.</li>\n<li>\"B\": two points, x from 3 to 4, y from 1 to 4.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Point</th><th scope=\"col\">Series</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>A</td><td>1</td><td>2</td></tr>\n<tr><th scope=\"row\">2</th><td>A</td><td>2</td><td>2</td></tr>\n<tr><th scope=\"row\">3</th><td>B</td><td>3</td><td>4</td></tr>\n<tr><th scope=\"row\">4</th><td>B</td><td>4</td><td>1</td></tr>\n</tbody>\n</table>"
+        }
+      },
+      "textShort": "A scatter chart with four points in two series.",
+      "textDetailed": "Chart Construction\n\nA scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.\n\n• The horizontal x-axis has no title.\n• The vertical y-axis has no title.\n\nKey Facts\n\n• The x values run from 1 to 4.\n• The y values run from 1 to 4.\n• \"A\": two points, x from 1 to 2, both with the y value 2.\n• \"B\": two points, x from 3 to 4, y from 1 to 4.\n\nData Table\n\nData table\nPoint | Series | X value | Y value\n1 | A | 1 | 2\n2 | A | 2 | 2\n3 | B | 3 | 4\n4 | B | 4 | 1",
+      "markdownShort": "A scatter chart with four points in two series.",
+      "markdownDetailed": "#### Chart Construction\n\nA scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.\n\n* The horizontal x-axis has no title.\n* The vertical y-axis has no title.\n\n#### Key Facts\n\n* The x values run from 1 to 4.\n* The y values run from 1 to 4.\n* \"A\": two points, x from 1 to 2, both with the y value 2.\n* \"B\": two points, x from 3 to 4, y from 1 to 4.\n\n#### Data Table\n\n**Data table**\n\n| Point | Series | X value | Y value |\n| --- | --- | --- | --- |\n| 1 | A | 1 | 2 |\n| 2 | A | 2 | 2 |\n| 3 | B | 3 | 4 |\n| 4 | B | 4 | 1 |",
+      "modelErrors": []
     }
   },
   {
@@ -13844,9 +13865,30 @@
     ],
     "expected": {
       "describe": {
-        "supported": false,
-        "reason": "hidden-series"
-      }
+        "supported": true,
+        "short": "A scatter chart with four points in two series. The picture does not show \"B\", because it is switched off.",
+        "shortHTML": "A scatter chart with four points in two series. The picture does not show &quot;B&quot;, because it is switched off.",
+        "detailed": "<section class=\"chart-describe-warnings\">\n<h4>Hard to see in the picture</h4>\n<ul>\n<li>The picture does not show &quot;B&quot;, because it is switched off.</li>\n</ul>\n</section>\n<h4>Chart Construction</h4>\n<p>A scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The x values run from 1 to 4.</li>\n<li>The y values run from 1 to 4.</li>\n<li>\"A\": two points, x from 1 to 2, both with the y value 2.</li>\n<li>\"B\": two points, x from 3 to 4, y from 1 to 4.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Point</th><th scope=\"col\">Series</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>A</td><td>1</td><td>2</td></tr>\n<tr><th scope=\"row\">2</th><td>A</td><td>2</td><td>2</td></tr>\n<tr><th scope=\"row\">3</th><td>B</td><td>3</td><td>4</td></tr>\n<tr><th scope=\"row\">4</th><td>B</td><td>4</td><td>1</td></tr>\n</tbody>\n</table>",
+        "warnings": [
+          {
+            "kind": "series-switched-off",
+            "series": 1,
+            "sentence": "The picture does not show \"B\", because it is switched off.",
+            "sentenceHTML": "The picture does not show &quot;B&quot;, because it is switched off."
+          }
+        ],
+        "warningsHTML": "<section class=\"chart-describe-warnings\">\n<h4>Hard to see in the picture</h4>\n<ul>\n<li>The picture does not show &quot;B&quot;, because it is switched off.</li>\n</ul>\n</section>",
+        "dataOnly": {
+          "short": "A scatter chart with four points in two series.",
+          "shortHTML": "A scatter chart with four points in two series.",
+          "detailed": "<h4>Chart Construction</h4>\n<p>A scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The x values run from 1 to 4.</li>\n<li>The y values run from 1 to 4.</li>\n<li>\"A\": two points, x from 1 to 2, both with the y value 2.</li>\n<li>\"B\": two points, x from 3 to 4, y from 1 to 4.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Point</th><th scope=\"col\">Series</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>A</td><td>1</td><td>2</td></tr>\n<tr><th scope=\"row\">2</th><td>A</td><td>2</td><td>2</td></tr>\n<tr><th scope=\"row\">3</th><td>B</td><td>3</td><td>4</td></tr>\n<tr><th scope=\"row\">4</th><td>B</td><td>4</td><td>1</td></tr>\n</tbody>\n</table>"
+        }
+      },
+      "textShort": "A scatter chart with four points in two series.",
+      "textDetailed": "Chart Construction\n\nA scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.\n\n• The horizontal x-axis has no title.\n• The vertical y-axis has no title.\n\nKey Facts\n\n• The x values run from 1 to 4.\n• The y values run from 1 to 4.\n• \"A\": two points, x from 1 to 2, both with the y value 2.\n• \"B\": two points, x from 3 to 4, y from 1 to 4.\n\nData Table\n\nData table\nPoint | Series | X value | Y value\n1 | A | 1 | 2\n2 | A | 2 | 2\n3 | B | 3 | 4\n4 | B | 4 | 1",
+      "markdownShort": "A scatter chart with four points in two series.",
+      "markdownDetailed": "#### Chart Construction\n\nA scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.\n\n* The horizontal x-axis has no title.\n* The vertical y-axis has no title.\n\n#### Key Facts\n\n* The x values run from 1 to 4.\n* The y values run from 1 to 4.\n* \"A\": two points, x from 1 to 2, both with the y value 2.\n* \"B\": two points, x from 3 to 4, y from 1 to 4.\n\n#### Data Table\n\n**Data table**\n\n| Point | Series | X value | Y value |\n| --- | --- | --- | --- |\n| 1 | A | 1 | 2 |\n| 2 | A | 2 | 2 |\n| 3 | B | 3 | 4 |\n| 4 | B | 4 | 1 |",
+      "modelErrors": []
     }
   },
   {
@@ -13934,9 +13976,30 @@
     ],
     "expected": {
       "describe": {
-        "supported": false,
-        "reason": "hidden-series"
-      }
+        "supported": true,
+        "short": "A scatter chart with four points in two series. The picture does not show \"A\", because it is switched off.",
+        "shortHTML": "A scatter chart with four points in two series. The picture does not show &quot;A&quot;, because it is switched off.",
+        "detailed": "<section class=\"chart-describe-warnings\">\n<h4>Hard to see in the picture</h4>\n<ul>\n<li>The picture does not show &quot;A&quot;, because it is switched off.</li>\n</ul>\n</section>\n<h4>Chart Construction</h4>\n<p>A scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The x values run from 1 to 4.</li>\n<li>The y values run from 1 to 4.</li>\n<li>\"A\": two points, x from 1 to 2, both with the y value 2.</li>\n<li>\"B\": two points, x from 3 to 4, y from 1 to 4.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Point</th><th scope=\"col\">Series</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>A</td><td>1</td><td>2</td></tr>\n<tr><th scope=\"row\">2</th><td>A</td><td>2</td><td>2</td></tr>\n<tr><th scope=\"row\">3</th><td>B</td><td>3</td><td>4</td></tr>\n<tr><th scope=\"row\">4</th><td>B</td><td>4</td><td>1</td></tr>\n</tbody>\n</table>",
+        "warnings": [
+          {
+            "kind": "series-switched-off",
+            "series": 0,
+            "sentence": "The picture does not show \"A\", because it is switched off.",
+            "sentenceHTML": "The picture does not show &quot;A&quot;, because it is switched off."
+          }
+        ],
+        "warningsHTML": "<section class=\"chart-describe-warnings\">\n<h4>Hard to see in the picture</h4>\n<ul>\n<li>The picture does not show &quot;A&quot;, because it is switched off.</li>\n</ul>\n</section>",
+        "dataOnly": {
+          "short": "A scatter chart with four points in two series.",
+          "shortHTML": "A scatter chart with four points in two series.",
+          "detailed": "<h4>Chart Construction</h4>\n<p>A scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.</p>\n<ul>\n<li>The horizontal x-axis has no title.</li>\n<li>The vertical y-axis has no title.</li>\n</ul>\n<h4>Key Facts</h4>\n<ul>\n<li>The x values run from 1 to 4.</li>\n<li>The y values run from 1 to 4.</li>\n<li>\"A\": two points, x from 1 to 2, both with the y value 2.</li>\n<li>\"B\": two points, x from 3 to 4, y from 1 to 4.</li>\n</ul>\n<h4>Data Table</h4>\n<table>\n<caption>Data table</caption>\n<thead><tr><th scope=\"col\">Point</th><th scope=\"col\">Series</th><th scope=\"col\">X value</th><th scope=\"col\">Y value</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\">1</th><td>A</td><td>1</td><td>2</td></tr>\n<tr><th scope=\"row\">2</th><td>A</td><td>2</td><td>2</td></tr>\n<tr><th scope=\"row\">3</th><td>B</td><td>3</td><td>4</td></tr>\n<tr><th scope=\"row\">4</th><td>B</td><td>4</td><td>1</td></tr>\n</tbody>\n</table>"
+        }
+      },
+      "textShort": "A scatter chart with four points in two series.",
+      "textDetailed": "Chart Construction\n\nA scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.\n\n• The horizontal x-axis has no title.\n• The vertical y-axis has no title.\n\nKey Facts\n\n• The x values run from 1 to 4.\n• The y values run from 1 to 4.\n• \"A\": two points, x from 1 to 2, both with the y value 2.\n• \"B\": two points, x from 3 to 4, y from 1 to 4.\n\nData Table\n\nData table\nPoint | Series | X value | Y value\n1 | A | 1 | 2\n2 | A | 2 | 2\n3 | B | 3 | 4\n4 | B | 4 | 1",
+      "markdownShort": "A scatter chart with four points in two series.",
+      "markdownDetailed": "#### Chart Construction\n\nA scatter chart with four points in two series. Each point is placed by two numbers: its x value on the horizontal axis and its y value on the vertical axis. It has two series: \"A\" with two points and \"B\" with two points.\n\n* The horizontal x-axis has no title.\n* The vertical y-axis has no title.\n\n#### Key Facts\n\n* The x values run from 1 to 4.\n* The y values run from 1 to 4.\n* \"A\": two points, x from 1 to 2, both with the y value 2.\n* \"B\": two points, x from 3 to 4, y from 1 to 4.\n\n#### Data Table\n\n**Data table**\n\n| Point | Series | X value | Y value |\n| --- | --- | --- | --- |\n| 1 | A | 1 | 2 |\n| 2 | A | 2 | 2 |\n| 3 | B | 3 | 4 |\n| 4 | B | 4 | 1 |",
+      "modelErrors": []
     }
   },
   {

@@ -41,13 +41,14 @@ const UNNAMED_SHORT = "A bar chart for three days. Values range from 3 to 5 with
 // ---------------------------------------------------------------------
 
 test("a bar series with hidden 1 is hidden, not counted as drawn (CD-113p F5)", () => {
-  assert.deepEqual(lib.chartjs.describe(twoSeries("bar", { hidden: 1 })), HIDDEN);
+  assert.deepEqual(lib.chartjs.describe(twoSeries("bar", { hidden: 1 })).warnings.map((w) => `${w.kind}:${w.series}`), ["series-switched-off:1"]);
 });
 
 test("every truthy hidden value hides a bar, line or pie series, as hidden: true does", () => {
   for (const hidden of [1, "yes", "false", {}, [], -1, () => false]) {
     for (const type of ["bar", "line"]) {
-      assert.deepEqual(lib.chartjs.describe(twoSeries(type, { hidden })), HIDDEN, `${type}, hidden ${String(hidden)}`);
+      assert.deepEqual(lib.chartjs.describe(twoSeries(type, { hidden })), lib.chartjs.describe(twoSeries(type, { hidden: true })), `${type}, hidden ${String(hidden)}`);
+      assert.equal(lib.chartjs.describe(twoSeries(type, { hidden })).warnings[0].kind, "series-switched-off", `${type}, hidden ${String(hidden)}`);
     }
     assert.deepEqual(lib.chartjs.describe(pie({ hidden })), HIDDEN, `pie, hidden ${String(hidden)}`);
   }

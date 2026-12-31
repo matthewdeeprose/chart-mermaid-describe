@@ -274,3 +274,5 @@ The whole chart:
 - "The picture could not be checked, so it may hide part of the chart."
 
 The README says when each one is given.
+
+A chart whose config starts a series switched off is described as the chart with every series on, with "The picture does not show "B", because it is switched off." for each. It is refused instead where those words might not be true of the picture: every series is off; the chart is stacked; a shared spot holds a point of a switched-off series; a warning speaks of a switched-off series; or the chart holding only the series that show is refused, or is given different warnings.
