@@ -363,9 +363,17 @@ In the examples, `describe(config)` reads the config, and `describeChart(chart)`
 
 **Example.** Bars of 500, 600 and 700, and a switched-off series of 2, 2 and 2.
 
-#### `describeChart` can warn about two series when one is switched off
+#### `describeChart` can say a switched-off series is not shown without saying why
 
-**What you see.** `describeChart` can say "The picture draws the bars of "South" behind the bars of "North"." while "South" is switched off. `describe(config)` refuses that chart.
+**What you see.** A series is switched off, and it would also be hard to see if it were on: it is clear, or lies under another series. `describeChart` says "The picture does not show "Staff"." and leaves out "because it is switched off."
+
+**Example.** Bars of "Students" and "Staff", where "Staff" has a clear fill and border and is switched off.
+
+#### A bar series behind another is not told when the series in front of both is switched off
+
+**What you see.** Three bar series are drawn over one another and the front one is switched off. `describeChart` can stay silent about the back series being behind the middle one.
+
+**Example.** Three bar series with `grouped: false`: "Students" in front, "Staff" behind it and "Visitors" at the back. With "Students" switched off, nothing is said of "Visitors" behind "Staff".
 
 ### Polar area charts
 

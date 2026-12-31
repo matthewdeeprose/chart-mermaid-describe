@@ -1592,6 +1592,55 @@
       check("describeChart still tells title-not-seen for a top x title under the bars", barred.supported === true && toldTitle(barred), `${show(barred)} | ${explainChart(under).differences.join("; ")}`);
       under.destroy();
     }
+    // A warning about how a series is drawn is not given for a series that is switched off: each kind with both series on, then with one off.
+    {
+      const BLUE = "#005c84";
+      const RED = "#c83c28";
+      const GREEN = "#1e823c";
+      const A = [40, 55, 70, 62, 48];
+      const B = [20, 30, 25, 35, 28];
+      const set = (label, data, colour, more = {}) => ({ label, data, backgroundColor: colour, borderColor: colour, ...more });
+      const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+      const chartOf = (type, sets, options = {}) => ({ type, data: { labels: WEEK.slice(), datasets: sets }, options });
+      const pair = (type, first = {}, second = {}, options = {}, colours = [BLUE, RED]) => chartOf(type, [set("Students", A, colours[0], first), set("Staff", B, colours[1], second)], options);
+      const points = (values) => values.map((y, i) => ({ x: (i + 1) * 10, y }));
+      const scatter = (second) => ({ type: "scatter", data: { datasets: [set("Students", points(A), BLUE), set("Staff", points(B), RED, second)] }, options: {} });
+      const segments = [BLUE, RED, GREEN, "#963c96", "#e69600"];
+      const ring = (type, extra, colours = segments) => ({ type, data: { labels: WEEK.slice(), datasets: [{ label: "Students", data: A, backgroundColor: colours, ...extra }] }, options: {} });
+      const off = (name) => `The picture does not show ${name}, because it is switched off.`;
+      const behind = 'The picture draws the bars of "Staff" behind the bars of "Students".';
+      // [kind, config, the sentence with everything on, the series switched off, the sentences then]
+      const rows = [
+        ["bars-behind", chartOf("bar", [set("Students", B, BLUE, { grouped: false }), set("Staff", A, RED, { grouped: false })]), behind, 1, [off('"Staff"')]],
+        ["series-same-place", chartOf("bar", [set("Students", A, BLUE, { grouped: false }), set("Staff", A, RED, { grouped: false })]), 'The picture hides "Staff" behind "Students": it draws both in the same place.', 1, [off('"Staff"')]],
+        ["same-colour", pair("bar", {}, {}, {}, [BLUE, BLUE]), 'The picture draws "Students" and "Staff" in the same colour.', 1, [off('"Staff"')]],
+        ["same-colour cut to the two that show", chartOf("bar", [set("Students", A, BLUE), set("Staff", B, BLUE), set("Visitors", B, BLUE)]), 'The picture draws "Students", "Staff" and "Visitors" in the same colour.', 0, ['The picture draws "Staff" and "Visitors" in the same colour.', off('"Students"')]],
+        ["marks-not-seen", pair("line", {}, { showLine: false, pointRadius: [0, 4, 4, 4, 4] }), 'The picture does not show some points of "Staff".', 1, [off('"Staff"')]],
+        ["line-not-seen", scatter({ showLine: true, borderWidth: 0 }), 'The picture does not show the line that joins the points of "Staff".', 1, [off('"Staff"')]],
+        ["line-filled", scatter({ showLine: true, fill: true }), 'The picture fills the area under the line of "Staff", which the description does not mention.', 1, [off('"Staff"')]],
+        ["oversized", pair("line", { borderWidth: 500 }), 'The picture gives so much room to the line of "Students" that it may cover part of the chart.', 0, null],
+        ["marks-outside", ring("pie", { clip: -60 }), "The picture cuts off part of the pie at the edge of the plot.", 0, null],
+        ["segments-straight", ring("doughnut", { circular: false }), "The picture draws the segments with straight edges, so their sizes are hard to judge.", 0, [off("the doughnut")]],
+        ["ring-fills-not-seen", ring("doughnut", { borderColor: BLUE }, "rgba(0,0,0,0)"), "The picture draws the doughnut's segments as outlines only.", 0, [off("the doughnut")]],
+        ["same-colour, a pie", ring("pie", {}, [BLUE, BLUE, RED, GREEN, "#963c96"]), 'The picture draws "Monday" and "Tuesday" in the same colour.', 0, [off("the pie")]],
+      ];
+      for (const [kind, config, warned, series, then] of rows) {
+        const said = (hide) => {
+          const chart = draw(config);
+          if (hide) {
+            chart.setDatasetVisibility(series, false);
+            chart.update();
+          }
+          const got = describeChart(chart);
+          chart.destroy();
+          return got.supported ? (got.warnings || []).map((w) => w.sentence) : [got.reason];
+        };
+        const on = said(false);
+        check(`switched off: ${kind} is told with every series on`, on.includes(warned), on.join(" "));
+        const now = said(true);
+        check(`switched off: ${kind} is not told of a series that is off`, !now.includes(warned) && (then === null || JSON.stringify(now) === JSON.stringify(then)), now.join(" "));
+      }
+    }
     return results;
   };
 })();

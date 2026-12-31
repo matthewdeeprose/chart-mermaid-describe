@@ -1868,8 +1868,30 @@
   }
 
   /**
-   * The `same-colour` groups without the members the checks say the picture does not show (a group of fewer than two is dropped), and, for a
-   * radar, no `legend-keys-alike` where every pair of keys that look alike is in one of those groups: one fact gets one sentence.
+   * The warnings that say HOW something is drawn, so are untrue of a series Chart.js is not drawing. `series-not-seen` and `segment-not-seen`
+   * say it is not shown, which stays true of one.
+   */
+  const SAYS_HOW_DRAWN = Object.freeze(["bars-behind", "series-same-place", "same-colour", "marks-not-seen", "line-not-seen", "line-filled", "marks-outside", "oversized", "segments-straight", "ring-fills-not-seen"]);
+
+  /**
+   * describe(config)'s warnings without those that say how a switched-off series is drawn. It is given the data with every `hidden` taken out,
+   * so it reads each series as drawn. A pie's or doughnut's one dataset is the chart itself. A group of series in one colour is left to
+   * oneColourOfWhatShows, which keeps the members that show.
+   */
+  function withoutUndrawnSeries(chart, warnings, claims) {
+    const pie = claims.family === "proportion";
+    const off = (index) => Number.isInteger(index) && !chart.isDatasetVisible(index);
+    return warnings.filter((w) => {
+      if (!SAYS_HOW_DRAWN.includes(w.kind)) return true;
+      if (pie) return !off(0);
+      return w.kind === "same-colour" || !(off(w.series) || off(w.other));
+    });
+  }
+
+  /**
+   * The `same-colour` groups without the members the checks say the picture does not show or that are switched off (a group of fewer than two
+   * is dropped), and, for a radar, no `legend-keys-alike` where every pair of keys that look alike is in one of those groups: one fact gets
+   * one sentence. A switched-off member still counts for that last test, as the legend's keys were always told by its group.
    */
   function oneColourOfWhatShows(chart, found, claims) {
     const pie = claims.family === "proportion";
@@ -1884,9 +1906,11 @@
     const groups = [];
     const kept = found.flatMap((d) => {
       if (d.kind !== "same-colour") return [d];
-      const members = nothingDrawn ? [] : d.members.filter((member) => !(pie ? hiddenItems : hiddenSeries).has(member));
+      const seen = nothingDrawn ? [] : d.members.filter((member) => !(pie ? hiddenItems : hiddenSeries).has(member));
+      if (seen.length < 2) return [];
+      groups.push(seen);
+      const members = pie ? seen : seen.filter((member) => chart.isDatasetVisible(member));
       if (members.length < 2) return [];
-      groups.push(members);
       if (members.length === d.members.length) return [d];
       const note = { kind: "same-colour", [pie ? "item" : "series"]: members[0], members };
       return [{ ...note, sentence: frontCore().warningSentence(note, claims) }];
@@ -2030,7 +2054,7 @@
       if (claims.model.categoryWindow && !chart.config.data.datasets.some((_, index) => chart.isDatasetVisible(index))) delete claims.model.categoryWindow;
       // What describe(config) already says the picture shows less of (a series or segment the config draws with nothing to see, bars behind
       // bars) comes first; the checks' own findings follow, and a series named by both is told once, by withWarnings.
-      found.unshift(...(Array.isArray(words.warnings) ? words.warnings : []));
+      found.unshift(...withoutUndrawnSeries(chart, Array.isArray(words.warnings) ? words.warnings : [], claims));
       const sentences = () => found.map((item) => item.sentence);
       // The picture, only for a chart the model has not already refused: redrawn with one thing left out at a time (checkSeen). A chart
       // whose every difference so far is a warning is not refused, so the picture is checked for it too.
