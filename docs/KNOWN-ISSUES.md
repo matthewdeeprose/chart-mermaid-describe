@@ -309,6 +309,14 @@ In the examples, `describe(config)` reads the config, and `describeChart(chart)`
 
 **Why it stays.** A gradient's colours cannot be read back, so the library judges it from the picture, and that check looks at a whole series. It never calls a plainly drawn series hidden because of its gradient.
 
+#### A readable axis title can be said not to be shown clearly
+
+**What you see.** An axis title with a negative `padding` can be plainly readable and still be warned. Either call can warn of a title with a negative `padding.y`, which Chart.js ignores, or of a right-hand or bottom axis title whose negative padding still leaves it on the canvas. The drawn call can also warn of one whose large negative padding (a `padding.bottom` of -60 on a left-hand title) moves the axis's box off the text.
+
+#### Two value axes: `describe(config)` does not warn of a right-hand title laid off the canvas
+
+**What you see.** `describe(config)` asks this of the scale ids `x` and `y` only, so a right-hand title laid off the canvas gets no warning from it. The drawn call does warn.
+
 ### Polar area charts
 
 #### Some polar area charts are not described

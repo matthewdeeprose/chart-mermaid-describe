@@ -1518,6 +1518,39 @@
         stale.destroy();
       }
     }
+    // Two value axes: each quoted axis title is checked as a single value axis's is, and named by its side, left first.
+    {
+      const LEFT = "Rainfall in millimetres each month";
+      const RIGHT = "Sales in pounds sterling each month";
+      const axis = (position, text, size, more = {}) => ({ position, title: { display: true, text, font: { size }, ...more } });
+      const pair = (left, right) => ({ type: "line", data: { labels: ["Jan", "Feb", "Mar", "Apr", "May"], datasets: [{ label: "Rain", data: [12, 19, 3, 5, 2], borderColor: "#c00000", backgroundColor: "#c00000", yAxisID: "y" }, { label: "Sales", data: [200, 150, 320, 280, 400], borderColor: "#0000c0", backgroundColor: "#0000c0", yAxisID: "y1" }] }, options: { scales: { y: left, y1: right } } });
+      const said = (side, text) => `The picture does not show the ${side}-hand axis title "${text}" clearly.`;
+      const small = [axis("left", LEFT, 12), axis("right", RIGHT, 12)];
+      const rows = [
+        ["a large left-hand axis title is warned of", pair(axis("left", LEFT, 150), small[1]), [said("left", LEFT)]],
+        ["a large right-hand axis title is warned of", pair(small[0], axis("right", RIGHT, 150)), [said("right", RIGHT)]],
+        ["two large axis titles give both sentences, left first", pair(axis("left", LEFT, 150), axis("right", RIGHT, 150)), [said("left", LEFT), said("right", RIGHT)]],
+        ["two readable axis titles give no warning", pair(...small), []],
+        ["a right-hand title laid off the canvas by its padding is warned of", pair(small[0], axis("right", RIGHT, 12, { padding: { top: -6 } })), [said("right", RIGHT)]],
+        ["a right-hand title only the picture shows to be off it is warned of", pair(small[0], axis("right", RIGHT, 12, { padding: { bottom: -900 } })), [said("right", RIGHT)]],
+        ["a left title found by its size comes before a right title found by the picture", pair(axis("left", LEFT, 150), axis("right", RIGHT, 12, { padding: { bottom: -900 } })), [said("left", LEFT), said("right", RIGHT)]],
+      ];
+      for (const [name, config, want] of rows) {
+        const chart = draw(config, { w: 800, h: 400 });
+        const got = describeChart(chart);
+        const sentences = got.supported ? (got.warnings || []).map((w) => w.sentence) : [got.reason];
+        check(`two value axes: ${name}`, JSON.stringify(sentences) === JSON.stringify(want), `${sentences.join(" ")}`);
+        chart.destroy();
+      }
+      // The left title is painted over, so only the picture check finds it; the right one is found by its size, which is asked first.
+      const paintedOver = pair(small[0], axis("right", RIGHT, 150));
+      paintedOver.plugins = [{ id: "cover", afterDraw: (c) => { c.ctx.save(); c.ctx.fillStyle = "#ffffff"; c.ctx.fillRect(0, 0, c.scales.y.right, c.height); c.ctx.restore(); } }];
+      const covered = draw(paintedOver, { w: 800, h: 400 });
+      const got = describeChart(covered);
+      const titles = got.supported ? (got.warnings || []).map((w) => w.sentence).filter((s) => s.includes(" axis title ")) : [got.reason];
+      check("two value axes: a left title painted over comes before a right title found by its size", JSON.stringify(titles) === JSON.stringify([said("left", LEFT), said("right", RIGHT)]), got.supported ? (got.warnings || []).map((w) => w.sentence).join(" ") : got.reason);
+      covered.destroy();
+    }
     return results;
   };
 })();

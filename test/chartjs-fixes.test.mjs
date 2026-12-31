@@ -252,8 +252,8 @@ test("an empty label reads as unlabelled, as a label of spaces does; a label tha
 
 test("floating bars, keyed object data and a malformed config are each refused for their own cause", () => {
   const reason = (config) => lib.chartjs.describe(config).reason;
-  // Floating bars: each row is a pair [low, high], not a point.
-  assert.equal(reason(simpleBar([[1, 3], [2, 5], [0, 4]])), "range-data");
+  // Floating bars whose value axis sets an end: each row is a pair [low, high], not a point.
+  assert.equal(reason(simpleBar([[1, 3], [2, 5], [0, 4]], ["A", "B", "C"], { options: { scales: { y: { min: 0 } } } })), "range-data");
   // Rows that are points keep their reason.
   assert.equal(reason(simpleBar([{ x: 1, y: 2 }, { x: 2, y: 3 }, { x: 3, y: 4 }])), "point-data");
   // Keyed object data, with labels, without labels and as a pie, is one cause.

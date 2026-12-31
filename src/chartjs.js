@@ -296,6 +296,28 @@
     scale && typeof scale[key] === "number" ? scale[key] : null;
 
   /**
+   * The lower and higher numbers of a chart of floating bars, or null. It is one where every dataset is a bar series and every row, one
+   * for each label, is a pair of two finite numbers, in either order.
+   * @param {Object} config - A Chart.js config
+   * @param {Array<Object>} datasets - `config.data.datasets`
+   * @param {Array|undefined} labels - The category names
+   * @param {Function} dataList - chartjs-read.js dataList
+   * @returns {Array<{low: number[], high: number[]}>|null} One entry for each dataset
+   */
+  function floatingRows(config, datasets, labels, dataList) {
+    if (!labels || !labels.length || !datasets.length) return null;
+    const pairs = [];
+    for (const dataset of datasets) {
+      if (!dataset || (dataset.type || config.type) !== "bar") return null;
+      const rows = Array.from(dataList(dataset) ?? []);
+      if (rows.length !== labels.length) return null;
+      if (!rows.every((row) => Array.isArray(row) && row.length === 2 && row.every((v) => typeof v === "number" && Number.isFinite(v)))) return null;
+      pairs.push({ low: rows.map(([a, b]) => Math.min(a, b)), high: rows.map(([a, b]) => Math.max(a, b)) });
+    }
+    return pairs;
+  }
+
+  /**
    * Read a Chart.js config into a ChartModel. Two rules matter here.
    * valueAxis.min and valueAxis.max hold ONLY numeric bounds that the author
    * set (scales.<value>.min and .max, never suggestedMin or beginAtZero). And
@@ -315,11 +337,13 @@
     const data = config.data || {};
     const labels = categoryNames(config.type, data, domainScale, horizontal);
     const datasets = data.datasets || [];
+    // Floating bars: every bar's row is a pair of numbers. Then each series holds the higher number, and the lower one beside it.
+    const floating = floatingRows(config, datasets, labels, dataList);
 
     const series = datasets.map((ds, datasetIndex) => {
       const rows = dataList(ds) ?? [];
       const first = rows.find((d) => d !== null);
-      const isPoints = first !== undefined && typeof first === "object";
+      const isPoints = floating === null && first !== undefined && typeof first === "object";
       return {
         key: null,
         name: orNull(ds.label),
@@ -331,7 +355,10 @@
         // reads as the null that an explicit `undefined` already reads as.
         values: isPoints
           ? null
-          : Array.from(rows, (d) => (d === undefined ? null : d)),
+          : floating !== null
+            ? floating[datasetIndex].high
+            : Array.from(rows, (d) => (d === undefined ? null : d)),
+        ...(floating !== null ? { low: floating[datasetIndex].low } : {}),
         points: isPoints
           ? rows.filter((p) => p !== null && p !== undefined).map((p) => ({
               x: p.x,
@@ -401,6 +428,8 @@
       series,
       presentation: emptyPresentation(),
     };
+    // Set only for floating bar charts, for the same reason.
+    if (floating !== null) model.floatingBars = true;
     // Set only for the stacked charts that are described, so every other model is as it was.
     const piled = family === "cartesian" ? cartesianCore().stackedBarsOf(model, config) : null;
     if (piled !== null) model.stackedBars = piled;
@@ -411,6 +440,13 @@
     // Set only where a window on the category axis hides categories, and the picture shows exactly the rest.
     const windowed = family === "cartesian" ? cartesianCore().categoryWindow(config, horizontal, domainAxis && domainAxis.labels) : null;
     if (windowed !== null) model.categoryWindow = windowed;
+    // Set only for the two-axis charts that are described. The words then speak for neither axis's title or ends, as for a chart with
+    // one untitled value axis.
+    const twoAxes = family === "cartesian" ? cartesianCore().twoValueAxesOf(model, config, GB_DECLARED.PLACEHOLDER_VALUE_TITLE) : null;
+    if (twoAxes !== null) {
+      model.twoValueAxes = twoAxes;
+      model.valueAxis = format === null ? null : { title: null, min: null, max: null, scaleMax: null, scaleMaxSource: null, format };
+    }
     // Set only where a set end of the value axis leaves values out of the picture and the words can say so.
     const cut = family === "cartesian" ? cartesianCore().valueAxisCut(model, config) : null;
     if (cut !== null) model.valueCut = cut;
@@ -432,6 +468,7 @@
       orientation: model.orientation,
       ...(model.stackedBars ? { stacked: model.stackedBars } : {}),
       ...(model.stackedLines ? { stacked: model.stackedLines } : {}),
+      ...(model.twoValueAxes ? { twoValueAxes: model.twoValueAxes } : {}),
       xAxis: { kind: AXIS_KIND_BAND, title: d.title, categories: d.labels, ...(model.categoryAxisReversed ? { reversed: true } : {}), ...(model.categoryWindow ? { shown: model.categoryWindow } : {}) },
       yAxis:
         model.valueAxis === null
@@ -446,6 +483,7 @@
         kind: r.kind,
         name: r.name ?? "",
         values: r.values,
+        ...(r.low ? { low: r.low } : {}),
       })),
     };
   }
@@ -660,9 +698,7 @@
     for (const id of AXIS_TITLE_IDS) {
       const scale = scales[id];
       if (!isOptionObject(scale)) continue;
-      const axisTitle = readCore().readAxisTitle(scale, id);
-      const axisTitleSize = isOptionObject(scale.title) ? readFontSize(scale.title.font) : readFontSize(undefined);
-      if (axisTitle.unseen || (axisTitle.text !== undefined && cutByLayout(axisSideOf(scale, id), axisTitleSize))) notes.push({ kind: "title-not-seen", title: id });
+      if (axisTitleIsLaidOff(scale, id, isPie ? undefined : layoutPadding)) notes.push({ kind: "title-not-seen", title: id });
     }
     if (pixelRatioIsBelowFloor(options)) notes.push({ kind: "chart-too-small", blurred: true });
     if (!isPie) for (const index of datasetsWithClipTooLarge(config)) notes.push({ kind: "series-not-seen", series: index });
@@ -683,6 +719,39 @@
   /** The edge an axis is laid out on: its `position`, or Chart.js's own (the x axis at the bottom, the y axis at the left). */
   function axisSideOf(scale, id) {
     return PADDING_SIDES.includes(scale.position) ? scale.position : id === "x" ? "bottom" : "left";
+  }
+
+  /** Is an axis title laid off the canvas, by its own negative padding or by the layout's? */
+  function axisTitleIsLaidOff(scale, id, layoutPadding) {
+    const { readAxisTitle, readFontSize, isOptionObject } = readCore();
+    const title = readAxisTitle(scale, id);
+    const size = isOptionObject(scale.title) ? readFontSize(scale.title.font) : readFontSize(undefined);
+    return !!(title.unseen || (title.text !== undefined && layoutPaddingCutsAt(layoutPadding, axisSideOf(scale, id), size)));
+  }
+
+  /**
+   * The sides of a two-axis chart whose quoted value axis title is laid off the canvas. describe(config) asks this of the scale ids `x` and
+   * `y` only, so the drawn call asks it of each side here.
+   * @param {Object} model - from toModel(config)
+   * @param {Object} config - the same Chart.js config
+   * @returns {string[]} "left", "right", both or neither
+   */
+  function sidesWithTitleLaidOff(model, config) {
+    const axes = model.twoValueAxes;
+    if (!axes) return [];
+    const options = optionsOf(config);
+    const layoutPadding = readCore().isOptionObject(options.layout) ? options.layout.padding : undefined;
+    const scales = readCore().readScales(options);
+    // A scale with no `position` of its own is the left one.
+    return VALUE_AXIS_SIDES.filter((side) => axes[side].title !== null && axisTitleIsLaidOff({ ...scales[axes[side].id], position: side }, axes[side].id, layoutPadding));
+  }
+
+  const VALUE_AXIS_SIDES = Object.freeze(["left", "right"]);
+
+  /** Which side of a two-axis chart the value axis with this scale id is on: "left", "right", or null. */
+  function valueAxisSideOf(claims, id) {
+    const axes = claims.model && claims.model.twoValueAxes;
+    return (axes && VALUE_AXIS_SIDES.find((side) => axes[side].id === id)) || null;
   }
 
   /**
@@ -816,7 +885,9 @@
    */
   function classifyModel(model, config) {
     const read = { notes: [] };
-    const verdict = classifyChecks(model, config, read);
+    let verdict = classifyChecks(model, config, read);
+    // A floating bar chart that anything below the floating bar rules refuses keeps the answer it has for its pairs.
+    if (read.floating && !verdict.supported) verdict = unsupported(REASONS.RANGE_DATA);
     return { verdict, drawn: read.drawn, notes: read.notes };
   }
 
@@ -873,6 +944,11 @@
     }
     if (model.domainAxis && model.domainAxis.kind === AXIS_KIND_TIME) {
       return unsupported(REASONS.TIME_SCALE);
+    }
+    // Floating bars are described only where the words can say all of what the picture shows of them.
+    if (model.floatingBars) {
+      if (!cartesianCore().floatingBarsAllowed(model, config)) return unsupported(REASONS.RANGE_DATA);
+      read.floating = true;
     }
     if (!model.domainAxis || model.domainAxis.labels === null) {
       return unsupported(REASONS.MISSING_LABELS);
@@ -936,6 +1012,9 @@
     // What the picture shows less of for the shared options (a title laid off the canvas, a ratio under the floor, a clip too large) comes after
     // the family's own notes.
     if (reason === null) read.notes.push(...pictureNotes);
+    // A value axis title laid off the canvas is named by its scale id, which tells a reader nothing where there are two, so it is refused.
+    const axes = model.twoValueAxes;
+    if (reason === null && axes && read.notes.some((note) => note.kind === "title-not-seen" && axes.ids.includes(note.title))) reason = REASONS.MULTIPLE_VALUE_AXES;
     return reason === null ? SUPPORTED : unsupported(reason);
   }
 
@@ -991,6 +1070,8 @@
   function titleWordsOf(claims, id) {
     if (id === "chart") return claims.title;
     if (claims.family === "scatter") return (id === "x" ? claims.shape.xAxis : claims.shape.yAxis).title;
+    const side = valueAxisSideOf(claims, id);
+    if (side !== null) return claims.model.twoValueAxes[side].title;
     const horizontal = claims.model.orientation === "horizontal";
     return (id === "x") === horizontal ? claims.valueTitle : claims.domainTitle;
   }
@@ -1062,8 +1143,13 @@
         return "The picture does not show the legend.";
       case "legend-keys-alike":
         return "The picture's legend gives the series keys that look the same, so it does not show which is which.";
-      case "title-not-seen":
-        return warning.title === "chart" ? `The picture does not show the title "${String(titleWordsOf(claims, "chart"))}" clearly.` : `The picture does not show the ${warning.title}-axis title "${String(titleWordsOf(claims, warning.title))}" clearly.`;
+      case "title-not-seen": {
+        if (warning.title === "chart") return `The picture does not show the title "${String(titleWordsOf(claims, "chart"))}" clearly.`;
+        // Where there are two value axes, a scale id tells a reader nothing, so the axis is named by its side.
+        const side = valueAxisSideOf(claims, warning.title);
+        const named = side === null ? `${warning.title}-axis` : `${side}-hand axis`;
+        return `The picture does not show the ${named} title "${String(titleWordsOf(claims, warning.title))}" clearly.`;
+      }
       case "title-part-seen":
         return `The picture shows less than half of the ${warning.axis}-axis title.`;
       case "page-paint":
@@ -1277,6 +1363,7 @@
     composePie,
     toXychartShape,
     toPieSegmentsShape,
+    sidesWithTitleLaidOff,
     setLogLevel: function (level) {
       if (typeof level === "number" && level >= 0 && level <= 3) {
         currentLogLevel = level;

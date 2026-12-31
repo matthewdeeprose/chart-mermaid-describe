@@ -459,7 +459,9 @@
       values += 1;
       const end = endOf(element, BAR_PROPS);
       if (!short((horizontal ? end.x : end.y) - end.base)) return false;
-      return short(scale.getPixelForValue(value) - base);
+      // A floating bar has no length where its two numbers are equal, wherever they lie.
+      const series = claims.model.series[datasetIndex];
+      return series.low ? series.low[item] === series.values[item] : short(scale.getPixelForValue(value) - base);
     });
     return all && values > 0;
   }
@@ -962,7 +964,9 @@
           continue;
         } else {
           const axis = meta.vScale ? meta.vScale.axis : "y";
-          [drawn, stated] = [parsed && parsed[axis], series.values[item]];
+          // Of a floating bar's two numbers, Chart.js puts the one further from 0 on the value axis (the higher where they are as far).
+          const [low, high] = [series.low && series.low[item], series.values[item]];
+          [drawn, stated] = [parsed && parsed[axis], series.low && Math.abs(low) > Math.abs(high) ? low : high];
         }
         if (drawn !== stated) found.push(difference(`series ${index} item ${item} is parsed as ${String(drawn)}, not ${String(stated)}`));
       }
@@ -1153,6 +1157,13 @@
     return [];
   }
 
+  /** How far, in pixels, the ends of a floating bar are drawn from the places of its lower and higher numbers. */
+  function floatingEndsOff(end, scale, series, item) {
+    const drawn = [scale.axis === "x" ? end.x : end.y, end.base].sort((a, b) => a - b);
+    const said = [series.low[item], series.values[item]].map((value) => scale.getPixelForValue(value)).sort((a, b) => a - b);
+    return Math.max(Math.abs(drawn[0] - said[0]), Math.abs(drawn[1] - said[1]));
+  }
+
   /**
    * Every mark is where its scale puts its value (a stopped animation, a minBarLength or an inflated bar moves it).
    * Points along both axes; a bar along its value axis only (Chart.js places it across its category by slot); radar points by their axis.
@@ -1175,6 +1186,8 @@
           const below = valueBelow(claims, index, item);
           off = Math.abs((scale.axis === "x" ? end.x : end.y) - scale.getPixelForValue(below + parsed[scale.axis]));
           if (below > 0) off = Math.max(off, Math.abs(end.base - scale.getPixelForValue(below)));
+          // A floating bar's two ends are where the scale puts its two numbers.
+          if (claims.model && claims.model.floatingBars) off = Math.max(off, floatingEndsOff(end, scale, claims.model.series[index], item));
           const inflate = optionsOf(meta, item).inflateAmount;
           if (isFiniteNumber(inflate)) off = Math.max(off, Math.abs(inflate));
           if (off > BAR_END_PIXELS) found.push(difference(`series ${index} bar ${item} is painted ${off.toFixed(2)} px from where its value is`));
@@ -1223,14 +1236,16 @@
     if (claims.family === "proportion") return found;
     const horizontal = claims.model.orientation === "horizontal";
     for (const { index, meta } of visibleMetas(chart)) {
-      // The marks that can be hidden: a missing value has none, and a bar of value 0 draws no bar.
+      // The marks that can be hidden: a missing value has none, and a bar of value 0 draws no bar, nor does a floating bar of no length.
+      const series = claims.model && claims.model.floatingBars ? claims.model.series[index] : undefined;
       const axis = meta.vScale ? meta.vScale.axis : "r";
       const items = meta.data
         .map((_, item) => item)
         .filter((item) => {
           const parsed = meta.controller.getParsed(item);
           // A scatter row with no x still has a parsed y, so the gap test is asked too.
-          return !!parsed && isFiniteNumber(parsed[axis]) && !(meta.type === "bar" && parsed[axis] === 0) && !isGapItem(claims, meta, index, item);
+          const noLength = series ? series.low[item] === series.values[item] : meta.type === "bar" && !!parsed && parsed[axis] === 0;
+          return !!parsed && isFiniteNumber(parsed[axis]) && !noLength && !isGapItem(claims, meta, index, item);
         });
       // Some marks hidden and some shown is told as some bars or points (`some`); none shown is told as the series.
       const missing = (shows, some) => {
@@ -1821,19 +1836,25 @@
     }
     // An axis title: another text than the words' refuses; none seen is kept and warned of. A scatter's words say an axis with none "has no title", so
     // a title drawn there refuses too.
-    const axisTitle = (id, said, key) => {
+    const axisTitle = (id, said, key, laidOff = false) => {
       const drawnAxis = drawnAxisTitle(chart, id);
       if (said === null || said === undefined) {
         if (claims.family === "scatter" && drawnAxis.shown) differences.push(difference(`the ${id}-axis title drawn is not in the words`));
         return;
       }
       if (drawnAxis.text !== undefined && String(drawnAxis.text) !== String(said)) differences.push(difference(`the ${id}-axis title drawn is not the title the words name`));
-      else if (!drawnAxis.shown) differences.push(difference(`the ${id}-axis title the words name is drawn where it cannot be read`, "title-not-seen", { title: id }));
+      else if (!drawnAxis.shown || laidOff) differences.push(difference(`the ${id}-axis title the words name is drawn where it cannot be read`, "title-not-seen", { title: id }));
     };
     if (claims.family === "cartesian") {
       const [domainId, valueId] = claims.model.orientation === "horizontal" ? ["y", "x"] : ["x", "y"];
       axisTitle(domainId, claims.domainTitle, "domainTitle");
       axisTitle(valueId, claims.valueTitle, "valueTitle");
+      // Two value axes: the words quote each side's title, so each is checked as a single value axis's is.
+      const axes = claims.model.twoValueAxes;
+      if (axes) {
+        const laidOff = frontCore().sidesWithTitleLaidOff(claims.model, config);
+        for (const [key, side] of Object.entries(SIDE_TITLE_KEYS)) axisTitle(axes[side].id, axes[side].title, key, laidOff.includes(side));
+      }
       if (claims.namesSeriesByLegend && (!legendShowsNames(chart) || !legendEntriesTold(chart))) overrides.legendNames = true;
     }
     if (claims.family === "scatter") {
@@ -1919,11 +1940,38 @@
     return kind === undefined ? { sentence } : { sentence, kind, ...fields };
   }
 
+  /** The pixel check's keys for the two value axis titles of a two-axis chart, left first. */
+  const SIDE_TITLE_KEYS = Object.freeze({ leftTitle: "left", rightTitle: "right" });
+
+  /** The value axis titles of a two-axis chart for the pixel check, each as titlesToCheck gives a single value axis's. */
+  function sideTitlesToCheck(chart, claims) {
+    const axes = claims.model && claims.model.twoValueAxes;
+    if (!axes) return [];
+    return Object.entries(SIDE_TITLE_KEYS).flatMap(([key, side]) => {
+      const { id, title } = axes[side];
+      const drawn = drawnAxisTitle(chart, id);
+      if (title === null || !drawn.shown) return [];
+      const { left, top, width, height } = chart.scales[id];
+      return [{ key, text: drawn.text, box: { left, top, right: left + width, bottom: top + height }, positional: false }];
+    });
+  }
+
+  /** Puts the left-hand axis title's finding before the right-hand one's, whichever check found each. */
+  function leftTitleFirst(found, claims) {
+    const axes = claims.model && claims.model.twoValueAxes;
+    if (!axes) return;
+    const at = (side) => found.findIndex((item) => item.kind === "title-not-seen" && item.title === axes[side].id);
+    const left = at("left");
+    const right = at("right");
+    if (right >= 0 && left > right) found.splice(right, 0, ...found.splice(left, 1));
+  }
+
   /** Which title an override key (`title`, `domainTitle`, `valueTitle`, `xTitle`, `yTitle`) names, as a warning's `title` field: `chart`, `x` or `y`. */
   function titleIdOf(claims, key) {
     if (key === "title") return "chart";
     if (key === "xTitle") return "x";
     if (key === "yTitle") return "y";
+    if (SIDE_TITLE_KEYS[key]) return claims.model.twoValueAxes[SIDE_TITLE_KEYS[key]].id;
     const horizontal = claims.model && claims.model.orientation === "horizontal";
     return (key === "domainTitle") === horizontal ? "y" : "x";
   }
@@ -1990,7 +2038,7 @@
       if (found.length === 0 || warns(found)) {
         // The series describe(config) calls not seen because something lies over them: the picture's own count decides those.
         const covered = new Set(found.filter((item) => item.covered).map((item) => item.series));
-        const seen = pixelsCore().checkSeen(chart, { ...claims, covered, pale: paleMarks(chart), titles: keysCore().titlesToCheck(chart, shownScale, claims, overrides) });
+        const seen = pixelsCore().checkSeen(chart, { ...claims, covered, pale: paleMarks(chart), titles: [...keysCore().titlesToCheck(chart, shownScale, claims, overrides), ...sideTitlesToCheck(chart, claims)] });
         const overruled = found.filter((item) => !(item.covered && seen.shownClear.has(item.series)));
         found.splice(0, found.length, ...overruled, ...seen.found);
         // A series told that the picture does not show or hides it, by any check, is not also told that some of its bars or points are missing.
@@ -2010,6 +2058,7 @@
         if (seen.legendUnseen && claims.family === "cartesian") overrides.legendNames = true;
         if (seen.legendUnseen && claims.family === "radial") found.push(difference("the words say a legend names the series, and none is seen", "legend-not-seen", {}));
       }
+      leftTitleFirst(found, claims);
       // A series with no value at any place has no mark, so nothing about it can be hidden in the picture. Nor has a segment with none.
       const hasNoValues = (index) => {
         if (claims.family === "scatter") {
@@ -2072,6 +2121,7 @@
     legendEntriesAsChartsOwn,
     // For tests: which title an override key names.
     titleIdOf,
+    leftTitleFirst,
     // For tests: the config describe(config) is given for a drawn chart, with no dataset's own `hidden`.
     configOf,
     DRAWN_REASONS,
